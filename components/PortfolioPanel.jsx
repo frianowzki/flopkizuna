@@ -83,8 +83,8 @@ export default function PortfolioPanel({ wallets, bal, sel }) {
                   <CartesianGrid stroke="var(--line)" strokeDasharray="3 3" vertical={false} />
                   <XAxis dataKey="name" tick={{ fill: 'var(--mut)', fontSize: 11 }} stroke="var(--line2)" />
                   <YAxis tick={{ fill: 'var(--mut)', fontSize: 11 }} stroke="var(--line2)" allowDecimals={false} />
-                  <Tooltip {...TIP} itemStyle={{ color: 'var(--acc)' }} />
-                  <Bar dataKey="wallets" fill="var(--acc)" radius={[5, 5, 0, 0]} isAnimationActive={false} />
+                  <Tooltip {...TIP} cursor={{ fill: 'transparent', stroke: 'none' }} itemStyle={{ color: 'var(--acc)' }} wrapperStyle={{ outline: 'none' }} />
+                  <Bar dataKey="wallets" fill="var(--acc)" radius={[5, 5, 0, 0]} isAnimationActive={false} activeBar={false} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -98,7 +98,7 @@ export default function PortfolioPanel({ wallets, bal, sel }) {
                   <Pie data={pie} dataKey="value" nameKey="name" innerRadius="58%" outerRadius="84%" paddingAngle={2} stroke="none" isAnimationActive={false}>
                     {pie.map((_, i) => <Cell key={i} fill={PALETTE[i % PALETTE.length]} />)}
                   </Pie>
-                  <Tooltip {...TIP} formatter={(v) => `${Number(v).toLocaleString(undefined, { maximumFractionDigits: 2 })} FLOP`} />
+                  <Tooltip {...TIP} wrapperStyle={{ outline: 'none' }} formatter={(v) => `${Number(v).toLocaleString(undefined, { maximumFractionDigits: 2 })} FLOP`} />
                 </PieChart>
               </ResponsiveContainer>
             </div>
@@ -125,8 +125,8 @@ export default function PortfolioPanel({ wallets, bal, sel }) {
                   <CartesianGrid stroke="var(--line)" strokeDasharray="3 3" vertical={false} />
                   <XAxis dataKey="name" tick={{ fill: 'var(--mut)', fontSize: 11 }} stroke="var(--line2)" />
                   <YAxis tick={{ fill: 'var(--mut)', fontSize: 11 }} stroke="var(--line2)" tickFormatter={(v) => (v >= 1000 ? `${Math.round(v / 1000)}k` : v)} />
-                  <Tooltip {...TIP} formatter={(v) => `${Number(v).toLocaleString(undefined, { maximumFractionDigits: 2 })} FLOP`} />
-                  <Area type="monotone" dataKey="value" stroke="var(--acc)" strokeWidth={2} fill="url(#pfArea)" isAnimationActive={false} />
+                  <Tooltip {...TIP} cursor={{ stroke: 'var(--line2)', strokeWidth: 1 }} wrapperStyle={{ outline: 'none' }} formatter={(v) => `${Number(v).toLocaleString(undefined, { maximumFractionDigits: 2 })} FLOP`} />
+                  <Area type="monotone" dataKey="value" stroke="var(--acc)" strokeWidth={2} fill="url(#pfArea)" isAnimationActive={false} activeDot={{ r: 0, strokeWidth: 0 }} />
                 </AreaChart>
               </ResponsiveContainer>
             </div>
