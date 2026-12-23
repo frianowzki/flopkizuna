@@ -50,7 +50,7 @@ export default function ImportPanel({
   return (
     <div className="grid">
       <div className="card">
-        <div className="card-title">01 / Import wallet JSON <span className="tag">client-side · key nggak pernah dikirim ke server</span></div>
+        <div className="card-title">01 / Import wallet JSON <span className="tag">client-side · keys are never sent to a server</span></div>
         <div
           className={`drop ${over ? 'over' : ''}`}
           onClick={() => inp.current && inp.current.click()}
@@ -58,34 +58,34 @@ export default function ImportPanel({
           onDragLeave={() => setOver(false)}
           onDrop={(e) => { e.preventDefault(); setOver(false); if (e.dataTransfer.files?.length) onFiles(e.dataTransfer.files); }}
         >
-          <div className="drop-title">Drop file JSON di sini — atau klik buat pilih</div>
-          <div className="drop-sub">Single wallet, array, object map, atau NDJSON. Multi-file sekaligus boleh. Auto-detect seed / mnemonic / ss58 address.</div>
+          <div className="drop-title">Drop JSON files here — or click to choose</div>
+          <div className="drop-sub">Single wallet, array, object map, or NDJSON. Multiple files at once are fine. Auto-detects seed / mnemonic / ss58 address.</div>
           <input ref={inp} type="file" accept=".json,.txt,.ndjson,application/json" multiple hidden
             onChange={(e) => { if (e.target.files?.length) onFiles(e.target.files); e.target.value = ''; }} />
         </div>
         {errors && errors.length > 0 && (
           <div className="note" style={{ marginTop: 12 }}>
             {errors.slice(0, 6).map((e, i) => <div key={i}>{e}</div>)}
-            {errors.length > 6 && <div>+{errors.length - 6} lagi</div>}
+            {errors.length > 6 && <div>+{errors.length - 6} more</div>}
           </div>
         )}
         <div className="row" style={{ marginTop: 12 }}>
           <button className="btn" disabled={!wallets.length} onClick={onExportWallets}>Export wallets JSON</button>
-          <button className="btn btn-ghost" disabled={!wallets.length} onClick={onClear}>Clear semua</button>
+          <button className="btn btn-ghost" disabled={!wallets.length} onClick={onClear}>Clear all</button>
           <div className="spacer" />
-          <span className="mut" style={{ fontSize: 12 }}>Keys cuma ada di memori tab ini</span>
+          <span className="mut" style={{ fontSize: 12 }}>Keys live only in this tab memory</span>
         </div>
       </div>
 
       <div className="grid g4">
         <div className="stat"><div className="stat-k">Wallets loaded</div><div className="stat-v">{total.toLocaleString()}</div><div className="stat-s">{wallets.filter(w => w.hasSeed).length.toLocaleString()} punya key</div></div>
-        <div className="stat"><div className="stat-k">Selected</div><div className="stat-v">{sel.size.toLocaleString()}</div><div className="stat-s">{total ? Math.round(sel.size / total * 100) + '% dari total' : '—'}</div></div>
+        <div className="stat"><div className="stat-k">Selected</div><div className="stat-v">{sel.size.toLocaleString()}</div><div className="stat-s">{total ? Math.round(sel.size / total * 100) + '% of total' : '—'}</div></div>
         <div className="stat"><div className="stat-k">Selected balance</div><div className="stat-v">{fmt(selFree, 2)}</div><div className="stat-s">FLOP (live)</div></div>
-        <div className="stat"><div className="stat-k">Sudah done</div><div className="stat-v">{doneLoad ? Object.keys(doneLoad).length.toLocaleString() : '0'}</div><div className="stat-s">{withBal.toLocaleString()} wallet ada saldo</div></div>
+        <div className="stat"><div className="stat-k">Completed</div><div className="stat-v">{doneLoad ? Object.keys(doneLoad).length.toLocaleString() : '0'}</div><div className="stat-s">{withBal.toLocaleString()} wallets with balance</div></div>
       </div>
 
       <div className="card">
-        <div className="card-title">Balance + selection <span className="tag">{balInfo.on ? `${balInfo.done.toLocaleString()} / ${balInfo.total.toLocaleString()}` : (total ? 'balance belum di-load' : '')}</span></div>
+        <div className="card-title">Balance + selection <span className="tag">{balInfo.on ? `${balInfo.done.toLocaleString()} / ${balInfo.total.toLocaleString()}` : (total ? 'balances not loaded yet' : '')}</span></div>
         {balInfo.on && <div className="bar" style={{ marginBottom: 12 }}><i style={{ width: Math.round(balInfo.done / Math.max(1, balInfo.total) * 100) + '%' }} /></div>}
         <div className="row" style={{ marginBottom: 12 }}>
           <button className="btn btn-primary" disabled={!total || balInfo.on} onClick={onLoadBal}>{balInfo.on ? 'Loading…' : 'Load live balances'}</button>
@@ -98,7 +98,7 @@ export default function ImportPanel({
             <button onClick={() => pickShard(50)} disabled={!total}>50%</button>
             <button onClick={() => pickShard(75)} disabled={!total}>75%</button>
           </div>
-          <input className="input" style={{ width: 110 }} placeholder="N wallet" value={customN} onChange={(e) => setCustomN(e.target.value)} />
+          <input className="input" style={{ width: 110 }} placeholder="N wallets" value={customN} onChange={(e) => setCustomN(e.target.value)} />
           <button className="btn btn-sm" disabled={!total || !customN} onClick={pickCustom}>Pick N</button>
           <input className="input" style={{ width: 130 }} placeholder="min FLOP" value={minBal} onChange={(e) => setMinBal(e.target.value)} />
           <button className="btn btn-sm" disabled={!total} onClick={pickMin}>≥ balance</button>

@@ -20,7 +20,7 @@ export default function ReviewPanel({ plan, feeInfo, onBack, onApprove }) {
     return rows;
   }, [rows, filter]);
 
-  if (!plan) return <div className="card mut">Plan belum ada — balik ke step Plan.</div>;
+  if (!plan) return <div className="card mut">No plan yet — go back to the Plan step.</div>;
 
   const totalDebit = plan.totalAmt + plan.totalFee;
 
@@ -28,7 +28,7 @@ export default function ReviewPanel({ plan, feeInfo, onBack, onApprove }) {
     <div className="grid">
       <div className="grid g4">
         <div className="stat"><div className="stat-k">Transactions</div><div className="stat-v">{plan.okCount.toLocaleString()}</div><div className="stat-s">{plan.badCount.toLocaleString()} dilewati (error)</div></div>
-        <div className="stat"><div className="stat-k">Total amount</div><div className="stat-v">{fmt(plan.totalAmt, 2)}</div><div className="stat-s">FLOP sampai di tujuan</div></div>
+        <div className="stat"><div className="stat-k">Total amount</div><div className="stat-v">{fmt(plan.totalAmt, 2)}</div><div className="stat-s">FLOP delivered to destination</div></div>
         <div className="stat"><div className="stat-k">Est. fee</div><div className="stat-v">{fmt(plan.totalFee, 2)}</div><div className="stat-s">{fmt(feeInfo.fee, 6)} / tx (live)</div></div>
         <div className="stat"><div className="stat-k">Total debit</div><div className="stat-v">{fmt(totalDebit, 2)}</div><div className="stat-s">amount + fee</div></div>
       </div>
@@ -43,7 +43,7 @@ export default function ReviewPanel({ plan, feeInfo, onBack, onApprove }) {
       <div className="card">
         <div className="card-title">
           Review per wallet
-          <span className="tag">{plan.rows.length.toLocaleString()} baris · ED {fmt(feeInfo.ed, 4)} · buffer {fmt(feeInfo.buf, 4)}</span>
+          <span className="tag">{plan.rows.length.toLocaleString()} rows · ED {fmt(feeInfo.ed, 4)} · buffer {fmt(feeInfo.buf, 4)}</span>
         </div>
         <div className="row" style={{ marginBottom: 10 }}>
           <div className="seg">
@@ -81,11 +81,11 @@ export default function ReviewPanel({ plan, feeInfo, onBack, onApprove }) {
       </div>
 
       <div className="card">
-        <div className="card-title">Konfirmasi</div>
+        <div className="card-title">Confirmation</div>
         <div className="stack">
           <label className="row" style={{ cursor: 'pointer' }}>
             <input className="chk" type="checkbox" checked={confirm} onChange={(e) => setConfirm(e.target.checked)} />
-            <span>Gw udah cek tujuan, amount, dan total — <b>kirim {plan.okCount.toLocaleString()} tx</b> dari {plan.okCount.toLocaleString()} wallet.</span>
+            <span>I have checked destinations, amounts, and totals — <b>send {plan.okCount.toLocaleString()} tx</b> from {plan.okCount.toLocaleString()} wallets.</span>
           </label>
           <div className="row">
             <button className="btn" onClick={onBack}>← Back to plan</button>

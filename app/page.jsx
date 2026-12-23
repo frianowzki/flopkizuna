@@ -103,10 +103,10 @@ export default function Page() {
         incoming.push(...res.items);
         errs.push(...res.errors);
       } catch (e) {
-        errs.push(`${f.name}: gagal dibaca`);
+        errs.push(`${f.name}: failed to read`);
       }
     }
-    if (!incoming.length) { setErrors(errs); flash('Nggak ada wallet valid di file itu'); return; }
+    if (!incoming.length) { setErrors(errs); flash('No valid wallets found in that file'); return; }
     setWallets(prev => {
       const map = new Map(prev.map(w => [w.addr, w]));
       for (const w of incoming) {
@@ -118,7 +118,7 @@ export default function Page() {
       return merged;
     });
     setErrors(errs.slice(0, 12));
-    flash(`${incoming.length.toLocaleString()} entri dibaca dari ${fileList.length} file`);
+    flash(`${incoming.length.toLocaleString()} entries parsed from ${fileList.length} file(s)`);
   }
 
   function onClear() {
@@ -138,7 +138,7 @@ export default function Page() {
   // ── balances ──────────────────────────
   async function onLoadBal() {
     if (!wallets.length) return;
-    if (conn.status !== 'on') { const ok = await doConnect(rpc); if (!ok) { flash('RPC belum connect'); return; } }
+    if (conn.status !== 'on') { const ok = await doConnect(rpc); if (!ok) { flash('RPC not connected'); return; } }
     setBalInfo({ on: true, done: 0, total: wallets.length });
     try {
       const addrs = wallets.map(w => w.addr);
@@ -147,17 +147,17 @@ export default function Page() {
       });
       setBal(res);
       setBalInfo({ on: false, done: addrs.length, total: addrs.length });
-      flash(`Balance ${addrs.length.toLocaleString()} wallet ke-load`);
+      flash(`Balances loaded for ${addrs.length.toLocaleString()} wallets`);
     } catch (e) {
       setBalInfo({ on: false, done: 0, total: 0 });
-      flash('Gagal load balance: ' + String(e.message || e).slice(0, 80));
+      flash('Failed to load balances: ' + String(e.message || e).slice(0, 80));
     }
   }
 
   // ── build plan / review ───────────────
   async function goReview() {
-    if (!sel.size) { flash('Belum ada wallet kepilih'); return; }
-    if (conn.status !== 'on') { const ok = await doConnect(rpc); if (!ok) { flash('RPC belum connect'); return; } }
+    if (!sel.size) { flash('No wallets selected'); return; }
+    if (conn.status !== 'on') { const ok = await doConnect(rpc); if (!ok) { flash('RPC not connected'); return; } }
     setReviewing(true);
     try {
       const { ed } = await chain.getConstants();
@@ -166,7 +166,7 @@ export default function Page() {
       if (cfg.mode === 'one' || cfg.mode === 'split') destSample = (cfg.destinations || []).find(Boolean) || '';
       else if (cfg.mode === 'sessions') destSample = (cfg.sessions || []).map(s => String(s.dest || '').trim()).find(Boolean) || '';
       else if (cfg.mode === 'manual') destSample = Object.values(cfg.manual || {}).map(m => String(m.to || '').trim()).find(Boolean) || '';
-      if (!destSample) { flash('Isi destination address dulu di step Plan'); setReviewing(false); return; }
+      if (!destSample) { flash('Set a destination address in the Plan step first'); setReviewing(false); return; }
       let fee = 0n;
       try { fee = await chain.estimateFee(sampleAddr, destSample, 10n ** 18n); } catch { /* fallback */ }
       if (!fee || fee <= 0n) fee = 220632000000000000n;
@@ -192,7 +192,7 @@ export default function Page() {
       setPlanRes(plan);
       setStep(3);
     } catch (e) {
-      flash('Gagal build plan: ' + String(e.message || e).slice(0, 90));
+      flash('Failed to build plan: ' + String(e.message || e).slice(0, 90));
     } finally {
       setReviewing(false);
     }
@@ -215,7 +215,7 @@ export default function Page() {
     let todo;
     if (onlyFailed) todo = rows.filter(r => failedRef.current.has(r.addr));
     else todo = rows.filter(r => !doneRef.current[r.addr]);
-    if (!todo.length) { flash('Nggak ada tx yang perlu dikirim'); return; }
+    if (!todo.length) { flash('Nothing to send'); return; }
 
     flags.current.stop = false;
     flags.current.pause = false;
@@ -288,7 +288,7 @@ export default function Page() {
       ...r,
       status: pausedNow ? 'paused' : 'done',
       processed: c.processed, ok: c.ok, fail: c.fail, sent: c.sent,
-      msg: pausedNow ? 'Paused — klik Resume buat lanjut.' : `Selesai: ${c.ok} sukses, ${c.fail} gagal.`,
+      msg: pausedNow ? 'Paused — click Resume to continue.' : `Done: ${c.ok} succeeded, ${c.fail} failed.`,
     }));
   }
 
@@ -307,7 +307,7 @@ export default function Page() {
   function wipeKeys() {
     setWallets([]); setSel(new Set()); setBal({}); setPlanRes(null); setStep(1);
     logRef.current = []; setLogs([]);
-    flash('Semua key dihapus dari memori tab ini');
+    flash('All keys wiped from this tab memory');
   }
 
   const selectedWallets = useMemo(() => wallets.filter(w => sel.has(w.addr)), [wallets, sel]);

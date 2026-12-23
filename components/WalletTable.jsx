@@ -25,7 +25,7 @@ export default function WalletTable({ wallets, bal, sel, onToggle, height = 340 
           </>
         );
       }}
-      empty="Belum ada wallet — import JSON dulu"
+      empty="No wallets yet — import a JSON file first"
     />
   );
 }

@@ -80,11 +80,11 @@ export default function PlanPanel({ cfg, setCfg, selCount, selectedWallets, onRe
   return (
     <div className="grid">
       <div className="card">
-        <div className="card-title">02 / Destination mode <span className="tag">{selCount.toLocaleString()} wallet kepilih</span></div>
+        <div className="card-title">02 / Destination mode <span className="tag">{selCount.toLocaleString()} wallets selected</span></div>
         <div className="seg" style={{ marginBottom: 14 }}>
           {[
             ['one', 'One destination'],
-            ['split', 'Split ke N alamat'],
+            ['split', 'Split to N addresses'],
             ['sessions', 'Sessions'],
             ['manual', 'Manual mapping'],
           ].map(([k, label]) => (
@@ -102,7 +102,7 @@ export default function PlanPanel({ cfg, setCfg, selCount, selectedWallets, onRe
         {cfg.mode === 'split' && (
           <div className="stack">
             <div className="field">
-              <div className="label">Destination addresses — 1 per baris</div>
+              <div className="label">Destination addresses — one per line</div>
               <textarea className="area" placeholder={'5Addr1...\n5Addr2...\n5Addr3...'} value={destsText}
                 onChange={(e) => upd({ destinations: parseDests(e.target.value) })} />
             </div>
@@ -114,7 +114,7 @@ export default function PlanPanel({ cfg, setCfg, selCount, selectedWallets, onRe
                 ))}
               </div>
               <span className="mut" style={{ fontSize: 12 }}>
-                {cfg.destinations?.length || 0} alamat · sebanyak apa wallet dibagi ke alamat-alamat itu
+                {cfg.destinations?.length || 0} addresses · selected wallets are distributed across them
               </span>
             </div>
           </div>
@@ -123,11 +123,11 @@ export default function PlanPanel({ cfg, setCfg, selCount, selectedWallets, onRe
         {cfg.mode === 'sessions' && (
           <div className="stack">
             <div className="row">
-              <span className="label">Jumlah sesi</span>
+              <span className="label">Number of sessions</span>
               <input className="input" style={{ width: 90 }} value={kSess} onChange={(e) => setKSess(e.target.value)} />
-              <button className="btn btn-sm" onClick={autoSessions}>Auto-bagi rata</button>
+              <button className="btn btn-sm" onClick={autoSessions}>Auto-split evenly</button>
               <button className="btn btn-sm" onClick={() => upd({ sessions: [...(cfg.sessions || []), { label: `Session ${(cfg.sessions || []).length + 1}`, dest: '', pct: 0 }] })}>+ Add session</button>
-              <span className="mut" style={{ fontSize: 12 }}>Tiap sesi bisa di-run terpisah di step Execute</span>
+              <span className="mut" style={{ fontSize: 12 }}>Each session can be run separately in the Execute step</span>
             </div>
             {(cfg.sessions || []).map((s, i) => (
               <div key={i} className="row" style={{ alignItems: 'flex-end' }}>
@@ -146,10 +146,10 @@ export default function PlanPanel({ cfg, setCfg, selCount, selectedWallets, onRe
                 <button className="btn btn-danger btn-sm" onClick={() => upd({ sessions: (cfg.sessions || []).filter((_, k) => k !== i) })}>×</button>
               </div>
             ))}
-            {(cfg.sessions || []).length === 0 && <div className="note">Belum ada sesi. Klik <b>Auto-bagi rata</b> (misal 5 = wallet dibagi 5 potongan untuk 5 alamat berbeda).</div>}
+            {(cfg.sessions || []).length === 0 && <div className="note">No sessions yet. Click <b>Auto-split evenly</b> (e.g. 5 = wallets split into 5 slices for 5 different addresses).</div>}
             {(cfg.sessions || []).length > 0 && (() => {
               const sum = (cfg.sessions || []).reduce((a, s) => a + (Number(s.pct) || 0), 0);
-              return <div className="mut" style={{ fontSize: 12 }}>Total pct: {sum}% → {selCount.toLocaleString()} wallet dibagi {(cfg.sessions || []).length} sesi</div>;
+              return <div className="mut" style={{ fontSize: 12 }}>Total pct: {sum}% → {selCount.toLocaleString()} wallets across {(cfg.sessions || []).length} sessions</div>;
             })()}
           </div>
         )}
@@ -159,7 +159,7 @@ export default function PlanPanel({ cfg, setCfg, selCount, selectedWallets, onRe
             <div className="field">
               <div className="label">Paste CSV: wallet, to, amount</div>
               <textarea className="area" placeholder={'5WalletA...,5DestA...,1.5\n5WalletB...,5DestB...,all'} value={csv} onChange={(e) => setCsv(e.target.value)} />
-              <div className="row"><button className="btn btn-sm" onClick={applyCsv}>Apply CSV</button><span className="mut" style={{ fontSize: 12 }}>amount kosong = pakai amount rule di bawah</span></div>
+              <div className="row"><button className="btn btn-sm" onClick={applyCsv}>Apply CSV</button><span className="mut" style={{ fontSize: 12 }}>empty amount = use the amount rule below</span></div>
             </div>
             <VirtualTable
               cols="1.3fr 1.3fr 110px"
@@ -176,9 +176,9 @@ export default function PlanPanel({ cfg, setCfg, selCount, selectedWallets, onRe
                   </>
                 );
               }}
-              empty="Pilih wallet dulu di step Import"
+              empty="Select wallets in the Import step first"
             />
-            {selCount > 5000 && <div className="mut" style={{ fontSize: 12 }}>Menampilkan 5,000 wallet pertama dari {selCount.toLocaleString()} — pakai CSV buat sisanya.</div>}
+            {selCount > 5000 && <div className="mut" style={{ fontSize: 12 }}>Showing the first 5,000 of {selCount.toLocaleString()} wallets — use CSV for the rest.</div>}
           </div>
         )}
       </div>
@@ -205,7 +205,7 @@ export default function PlanPanel({ cfg, setCfg, selCount, selectedWallets, onRe
           )}
         </div>
         <div className="note" style={{ marginTop: 12 }}>
-          <b>All (drain)</b> = free − fee − ED − buffer 0.0002. Percent dihitung dari free lalu di-cap ke drain. Fee & ED di-query live waktu masuk Review.
+          <b>All (drain)</b> = free − fee − ED − buffer 0.0002. Percent is computed from free then capped to drain. Fee & ED are queried live when entering Review.
         </div>
       </div>
 
@@ -215,12 +215,12 @@ export default function PlanPanel({ cfg, setCfg, selCount, selectedWallets, onRe
           <input className="input" style={{ width: 100 }} value={genCount} onChange={(e) => setGenCount(e.target.value)} />
           <button className="btn btn-primary" disabled={genBusy} onClick={doGenerate}>{genBusy ? 'Generating…' : 'Generate'}</button>
           <button className="btn" disabled={!gen.length} onClick={exportGen}>Export JSON</button>
-          <button className="btn" disabled={!gen.length} onClick={genToSessions}>Jadikan sessions</button>
-          <button className="btn" disabled={!gen.length} onClick={genToSplit}>Jadikan split destinations</button>
+          <button className="btn" disabled={!gen.length} onClick={genToSessions}>Use as sessions</button>
+          <button className="btn" disabled={!gen.length} onClick={genToSplit}>Use as split destinations</button>
         </div>
         {gen.length > 0 && (
           <div className="stack" style={{ marginTop: 12 }}>
-            <div className="mut" style={{ fontSize: 12 }}>{gen.length} wallet baru — seed ada di file export; dashboard nggak nampilin seed di tabel.</div>
+            <div className="mut" style={{ fontSize: 12 }}>{gen.length} new wallets — seeds are in the export file; the dashboard never shows seeds in the table.</div>
             <VirtualTable
               cols="46px 1.6fr 1fr"
               head={['#', 'address', 'pubkey']}
@@ -241,7 +241,7 @@ export default function PlanPanel({ cfg, setCfg, selCount, selectedWallets, onRe
       <div className="row">
         <div className="spacer" />
         <span className="mut" style={{ fontSize: 12 }}>
-          {connected ? 'Lanjut = fee di-query live dari chain, lalu masuk halaman review' : 'Connect dulu ke RPC'}
+          {connected ? 'Next = fee is queried live from the chain, then opens the review page' : 'Connect to RPC first'}
         </span>
         <button className="btn btn-primary" disabled={!selCount || reviewing || !connected} onClick={onReview}>
           {reviewing ? 'Building plan…' : 'Review plan →'}

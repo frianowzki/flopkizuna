@@ -9,7 +9,7 @@ export default function ExecutePanel({
   const [conc, setConc] = useState(runner.conc || 8);
   const [sess, setSess] = useState('all');
 
-  if (!plan) return <div className="card mut">Belum ada plan — balikin dulu ke step Review.</div>;
+  if (!plan) return <div className="card mut">No plan yet — go back to the Review step.</div>;
 
   const rows = plan.rows || [];
   const sessions = Array.from(new Set(rows.filter(r => r.session !== null && r.session !== undefined).map(r => r.session))).sort((a, b) => a - b);
@@ -35,7 +35,7 @@ export default function ExecutePanel({
       <div className="grid g4">
         <div className="stat"><div className="stat-k">Progress</div><div className="stat-v">{runner.processed.toLocaleString()} / {runner.total.toLocaleString()}</div><div className="stat-s">{pct}%</div></div>
         <div className="stat"><div className="stat-k">Success</div><div className="stat-v">{runner.ok.toLocaleString()}</div><div className="stat-s">{fmt(runner.sent || 0n, 2)} FLOP terkirim</div></div>
-        <div className="stat"><div className="stat-k">Failed</div><div className="stat-v">{runner.fail.toLocaleString()}</div><div className="stat-s">bisa di-retry</div></div>
+        <div className="stat"><div className="stat-k">Failed</div><div className="stat-v">{runner.fail.toLocaleString()}</div><div className="stat-s">retryable</div></div>
         <div className="stat"><div className="stat-k">Rate</div><div className="stat-v">{runner.rate ? runner.rate.toFixed(1) : '0'} /s</div><div className="stat-s">{runner.eta ? 'ETA ~' + Math.max(0, Math.ceil(runner.eta)) + 's' : '—'}</div></div>
       </div>
 
@@ -90,7 +90,7 @@ export default function ExecutePanel({
         </div>
         {(runner.fail > 0 || runner.status === 'paused') && runner.msg === '' && (
           <div className="note" style={{ marginTop: 12 }}>
-            {runner.status === 'paused' ? 'Paused — klik Resume buat lanjut dari baris terakhir (yang udah sukses nggak dikirim ulang).' : `${runner.fail} tx gagal — cek log, klik Retry failed.`}
+            {runner.status === 'paused' ? 'Paused — click Resume to continue from the last row (already-succeeded txs are not re-sent).' : `${runner.fail} tx failed — check the log, then click Retry failed.`}
           </div>
         )}
       </div>
