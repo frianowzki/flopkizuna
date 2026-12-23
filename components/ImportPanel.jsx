@@ -1,16 +1,20 @@
 'use client';
 import { useRef, useState } from 'react';
 import WalletTable from './WalletTable';
-import { fmt, short } from '@/lib/flop';
+import { fmt } from '@/lib/flop';
+
+const ED = 10000000000000000n;
+const FEE_FALLBACK = 220632000000000000n;
 
 export default function ImportPanel({
   wallets, bal, balInfo, sel, setSel, errors, onFiles, onLoadBal,
-  onExportWallets, onClear, doneLoad, totalFree,
+  onExportWallets, onClear, doneLoad, totalFree, vouchers, voucherInfo, onScanVouchers, feePlanck,
 }) {
   const inp = useRef(null);
   const [over, setOver] = useState(false);
   const [customN, setCustomN] = useState('');
   const [minBal, setMinBal] = useState('');
+  const [note, setNote] = useState('');
 
   const total = wallets.length;
   const selArr = Array.from(sel);
@@ -18,28 +22,47 @@ export default function ImportPanel({
   for (const a of selArr) if (bal[a]) selFree += BigInt(bal[a].free || '0');
   const withBal = wallets.filter(w => bal[w.addr] && BigInt(bal[w.addr].free || '0') > 0n).length;
 
-  function pickShard(pct) {
-    const n = Math.max(1, Math.round(total * pct / 100));
-    const idx = wallets.map((_, i) => i);
-    for (let i = idx.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [idx[i], idx[j]] = [idx[j], idx[i]];
+  // only wallets that can actually afford a transfer (fee + existential deposit + a little left to send)
+  const fee = BigInt(feePlanck || 0) > 0n ? BigInt(feePlanck) : FEE_FALLBACK;
+  const minSend = fee + ED;
+  const eligibleAddrs = wallets.filter(w => bal[w.addr] && BigInt(bal[w.addr].free || '0') > minSend).map(w => w.addr);
+  const eligibleSet = new Set(eligibleAddrs);
+
+  let vTotal = 0n, vHolders = 0;
+  if (vouchers) {
+    for (const w of wallets) {
+      const v = vouchers[w.addr];
+      if (v) { vTotal += BigInt(v); vHolders++; }
     }
-    setSel(new Set(idx.slice(0, n).map(i => wallets[i].addr)));
+  }
+
+  function pickCount(n, label) {
+    const k = Math.min(n, eligibleAddrs.length);
+    if (k <= 0) { setSel(new Set()); setNote('No wallet has enough FLOP for a transfer yet (need more than fee + ED).'); return; }
+    const pool = eligibleAddrs.slice();
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    setSel(new Set(pool.slice(0, k)));
+    setNote(label && k < n ? `Only ${eligibleAddrs.length.toLocaleString()} wallets have enough FLOP — selected those.` : '');
+  }
+  function pickShard(pct) {
+    pickCount(Math.max(1, Math.round(total * pct / 100)), true);
   }
   function pickCustom() {
-    const n = Math.min(total, Math.max(0, Math.floor(Number(customN) || 0)));
+    const n = Math.max(0, Math.floor(Number(customN) || 0));
     if (!n) return;
-    const idx = wallets.map((_, i) => i);
-    for (let i = idx.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [idx[i], idx[j]] = [idx[j], idx[i]];
-    }
-    setSel(new Set(idx.slice(0, n).map(i => wallets[i].addr)));
+    pickCount(n, true);
+  }
+  function pickAll() {
+    setSel(new Set(wallets.map(w => w.addr)));
+    setNote('');
   }
   function pickMin() {
     const thr = BigInt(Math.round((Number(minBal) || 0) * 1e6)) * 10n ** 12n;
     setSel(new Set(wallets.filter(w => bal[w.addr] && BigInt(bal[w.addr].free || '0') >= thr).map(w => w.addr)));
+    setNote('');
   }
   function toggle(addr) {
     const s = new Set(sel);
@@ -53,7 +76,6 @@ export default function ImportPanel({
         <div className="card-title">01 / Import wallet JSON <span className="tag">client-side · keys are never sent to a server</span></div>
         <div
           className={`drop ${over ? 'over' : ''}`}
-          style={{ position: 'relative', overflow: 'hidden' }}
           onClick={() => inp.current && inp.current.click()}
           onDragOver={(e) => { e.preventDefault(); setOver(true); }}
           onDragLeave={() => setOver(false)}
@@ -78,7 +100,7 @@ export default function ImportPanel({
         </div>
       </div>
 
-      <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(196px, 1fr))' }}>
+      <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))' }}>
         <div className="stat">
           <div className="stat-k">Wallets loaded</div>
           <div className="stat-v">{total.toLocaleString()}</div>
@@ -88,6 +110,20 @@ export default function ImportPanel({
           <div className="stat-k">Total FLOP in file</div>
           <div className="stat-v">{fmt(totalFree || 0n, 2)}</div>
           <div className="stat-s">live · {withBal.toLocaleString()} wallets funded</div>
+        </div>
+        <div className="stat" title="Voucher (G_n) minted from settled compute, held on-chain by the wallets in this file">
+          <div className="stat-k">Voucher (G_n)</div>
+          {voucherInfo && voucherInfo.on ? (
+            <>
+              <div className="stat-v">…</div>
+              <div className="stat-s">scanning {voucherInfo.done.toLocaleString()} / {voucherInfo.total.toLocaleString()}</div>
+            </>
+          ) : (
+            <>
+              <div className="stat-v voucher-cell">{vouchers ? fmt(vTotal, 2) : '—'}</div>
+              <div className="stat-s">{vouchers ? `${vHolders.toLocaleString()} wallets earned` : 'voucher scan not run yet'}</div>
+            </>
+          )}
         </div>
         <div className="stat">
           <div className="stat-k">Selected</div>
@@ -109,12 +145,18 @@ export default function ImportPanel({
       <div className="card">
         <div className="card-title">Balance + selection <span className="tag">{balInfo.on ? `${balInfo.done.toLocaleString()} / ${balInfo.total.toLocaleString()}` : (total ? 'balances not loaded yet' : '')}</span></div>
         {balInfo.on && <div className="bar" style={{ marginBottom: 12 }}><i style={{ width: Math.round(balInfo.done / Math.max(1, balInfo.total) * 100) + '%' }} /></div>}
+        {voucherInfo && voucherInfo.on && <div className="bar" style={{ marginBottom: 12 }}><i style={{ width: Math.round(voucherInfo.done / Math.max(1, voucherInfo.total) * 100) + '%' }} /></div>}
         <div className="row" style={{ marginBottom: 12 }}>
           <button className="btn btn-primary" disabled={!total || balInfo.on} onClick={onLoadBal}>{balInfo.on ? 'Loading…' : 'Load live balances'}</button>
+          {onScanVouchers && (
+            <button className="btn" disabled={!total || (voucherInfo && voucherInfo.on)} onClick={onScanVouchers}>
+              {voucherInfo && voucherInfo.on ? 'Scanning vouchers…' : 'Scan vouchers'}
+            </button>
+          )}
           <div className="spacer" />
           <div className="seg">
-            <button onClick={() => setSel(new Set(wallets.map(w => w.addr)))} disabled={!total}>All</button>
-            <button onClick={() => setSel(new Set())} disabled={!total}>None</button>
+            <button onClick={pickAll} disabled={!total}>All</button>
+            <button onClick={() => { setSel(new Set()); setNote(''); }} disabled={!total}>None</button>
             <button onClick={() => { const s = new Set(sel); setSel(new Set(wallets.filter(w => !s.has(w.addr)).map(w => w.addr))); }} disabled={!total}>Invert</button>
             <button onClick={() => pickShard(25)} disabled={!total}>25%</button>
             <button onClick={() => pickShard(50)} disabled={!total}>50%</button>
@@ -125,7 +167,14 @@ export default function ImportPanel({
           <input className="input" style={{ width: 130 }} placeholder="min FLOP" value={minBal} onChange={(e) => setMinBal(e.target.value)} />
           <button className="btn btn-sm" disabled={!total} onClick={pickMin}>≥ balance</button>
         </div>
-        <WalletTable wallets={wallets} bal={bal} sel={sel} onToggle={toggle} />
+        <div className="row" style={{ marginBottom: 10 }}>
+          <span className="mut" style={{ fontSize: 12 }} title={`A wallet is eligible when its live balance is greater than the tx fee (${fmt(fee, 6)} FLOP) + ED (0.01 FLOP) + a little to send`}>
+            Eligible to send: <b style={{ color: 'var(--txt)' }}>{eligibleAddrs.length.toLocaleString()}</b> of {total.toLocaleString()} wallets (balance &gt; fee + ED)
+            {sel.size > 0 && (() => { let n = 0; for (const a of selArr) if (eligibleSet.has(a)) n++; return <> · <b style={{ color: 'var(--txt)' }}>{n.toLocaleString()}</b> selected are eligible</>; })()}
+          </span>
+          {note && <span className="badge warn">{note}</span>}
+        </div>
+        <WalletTable wallets={wallets} bal={bal} sel={sel} onToggle={toggle} vouchers={vouchers} minSend={minSend} />
       </div>
     </div>
   );

@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { X, Search } from 'lucide-react';
-import { compareFiles, dupToCsv, dupToJson } from '@/lib/compare';
+import { X, Search, RefreshCw, Minimize2 } from 'lucide-react';
+import { compareFiles, dupToCsv, dupToJson, compressToJson } from '@/lib/compare';
 import { downloadText, short } from '@/lib/flop';
 
 const PAGE = 250;
@@ -10,6 +10,8 @@ export default function ComparePanel() {
   const [files, setFiles] = useState([]);
   const [res, setRes] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [scannedAt, setScannedAt] = useState(0);
+  const [msg, setMsg] = useState('');
   const [over, setOver] = useState(false);
   const [filter, setFilter] = useState('all'); // all | every | some
   const [q, setQ] = useState('');
@@ -28,14 +30,24 @@ export default function ComparePanel() {
     if (next.length) setFiles((prev) => [...prev, ...next]);
   }
 
+  async function scan() {
+    if (files.length < 2) { setRes(null); return; }
+    setBusy(true);
+    setMsg('');
+    setLimit(PAGE);
+    const t0 = Date.now();
+    try {
+      const r = await compareFiles(files);
+      setRes(r);
+      setScannedAt(Date.now() - t0);
+    } catch { /* keep previous result */ }
+    setBusy(false);
+  }
+
   useEffect(() => {
     if (files.length < 2) { setRes(null); return; }
-    let alive = true;
-    setBusy(true);
-    setLimit(PAGE);
-    compareFiles(files).then((r) => { if (alive) { setRes(r); setBusy(false); } })
-      .catch(() => { if (alive) setBusy(false); });
-    return () => { alive = false; };
+    scan();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [files]);
 
   const rows = useMemo(() => {
@@ -50,7 +62,15 @@ export default function ComparePanel() {
   }, [res, filter, q]);
 
   function remove(id) { setFiles((prev) => prev.filter((f) => f.id !== id)); }
-  function clearAll() { setFiles([]); setRes(null); setQ(''); setFilter('all'); }
+  function clearAll() { setFiles([]); setRes(null); setQ(''); setFilter('all'); setMsg(''); }
+
+  function compress() {
+    if (!res) return;
+    const rowsBefore = res.totalEntries;
+    const rowsAfter = res.unique.length;
+    downloadText(`flop-compressed-${rowsAfter}.json`, compressToJson(res));
+    setMsg(`Compressed ${rowsBefore.toLocaleString()} rows → ${rowsAfter.toLocaleString()} unique addresses (${(rowsBefore - rowsAfter).toLocaleString()} duplicates removed) — file downloaded.`);
+  }
 
   const names = res ? res.files.map((f) => f.name) : [];
 
@@ -107,6 +127,21 @@ export default function ComparePanel() {
             <div className="stat"><div className="stat-k">Total entries</div><div className="stat-v">{res.totalEntries.toLocaleString()}</div><div className="stat-s">rows across all files</div></div>
             <div className="stat"><div className="stat-k">Unique addresses</div><div className="stat-v">{res.totalUnique.toLocaleString()}</div><div className="stat-s">deduplicated</div></div>
             <div className="stat"><div className="stat-k">Shared addresses</div><div className="stat-v" style={{ color: res.dupAddrs ? 'var(--warn)' : 'var(--ok)' }}>{res.dupAddrs.toLocaleString()}</div><div className="stat-s">{res.dupEntries.toLocaleString()} extra duplicate rows</div></div>
+          </div>
+
+          <div className="card">
+            <div className="row">
+              <button className="btn" disabled={busy} onClick={scan}>
+                <RefreshCw size={14} /> {busy ? 'Scanning…' : 'Scan again'}
+              </button>
+              <button className="btn btn-primary" disabled={busy || !res.unique.length} onClick={compress}>
+                <Minimize2 size={14} /> Compress → unique JSON
+              </button>
+              <span className="mut" style={{ fontSize: 12 }}>
+                {res.files.length} files · {res.totalEntries.toLocaleString()} rows → {res.totalUnique.toLocaleString()} unique{(scannedAt ? ` · scanned in ${scannedAt} ms` : '')}
+              </span>
+            </div>
+            {msg && <div className="note" style={{ marginTop: 10, borderLeftColor: 'var(--ok)' }}>{msg}</div>}
           </div>
 
           <div className="card">

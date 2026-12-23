@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { AreaChart, Area, ResponsiveContainer, Tooltip, XAxis, YAxis, PieChart, Pie, Cell, BarChart, Bar, CartesianGrid } from 'recharts';
 import { fmt, short } from '@/lib/flop';
 
-const PALETTE = ['#c9ff3d', '#5eead4', '#a78bfa', '#ffb020', '#4ade80', '#60a5fa', '#ff5d6c', '#f472b6', '#94a3b8'];
+const PALETTE = ['var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--c4)', 'var(--c5)', 'var(--c6)', 'var(--c7)', 'var(--c8)', 'var(--c9)'];
 const BUCKETS = [
   [0, 0], [1e15, 0.1], [1e17, 1], [1e18, 5], [5e18, 10], [1e19, 50], [5e19, 100], [1e20, 1000], [1e21, Infinity],
 ];
@@ -79,7 +79,7 @@ export default function PortfolioPanel({ wallets, bal, sel }) {
             <div className="card-title">Balance distribution <span className="tag">wallets per bucket</span></div>
             <div style={{ height: 260 }}>
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={stats.buckets} margin={{ top: 8, right: 8, left: 0, bottom: 4 }}>
+                <BarChart data={stats.buckets} margin={{ top: 8, right: 8, left: 0, bottom: 4 }} accessibilityLayer={false}>
                   <CartesianGrid stroke="var(--line)" strokeDasharray="3 3" vertical={false} />
                   <XAxis dataKey="name" tick={{ fill: 'var(--mut)', fontSize: 11 }} stroke="var(--line2)" />
                   <YAxis tick={{ fill: 'var(--mut)', fontSize: 11 }} stroke="var(--line2)" allowDecimals={false} />
@@ -94,7 +94,7 @@ export default function PortfolioPanel({ wallets, bal, sel }) {
             <div className="card-title">Top holders <span className="tag">share of total</span></div>
             <div style={{ height: 260 }}>
               <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
+                <PieChart accessibilityLayer={false}>
                   <Pie data={pie} dataKey="value" nameKey="name" innerRadius="58%" outerRadius="84%" paddingAngle={2} stroke="none" isAnimationActive={false}>
                     {pie.map((_, i) => <Cell key={i} fill={PALETTE[i % PALETTE.length]} />)}
                   </Pie>
@@ -115,7 +115,7 @@ export default function PortfolioPanel({ wallets, bal, sel }) {
             <div className="card-title">Value across buckets <span className="tag">FLOP</span></div>
             <div style={{ height: 240 }}>
               <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={stats.buckets} margin={{ top: 8, right: 8, left: 0, bottom: 4 }}>
+                <AreaChart data={stats.buckets} margin={{ top: 8, right: 8, left: 0, bottom: 4 }} accessibilityLayer={false}>
                   <defs>
                     <linearGradient id="pfArea" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="0%" stopColor="var(--acc)" stopOpacity={0.35} />

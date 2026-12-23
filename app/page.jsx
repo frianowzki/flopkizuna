@@ -16,6 +16,7 @@ import { kvGet, kvSet, kvDel } from '@/lib/store';
 
 const RPC = 'wss://testnet.flop.network';
 const BUF = 200000000000000n; // 0.0002 FLOP headroom
+const FEE_SAMPLE = '5DxNVMpNW7VvrJy8MLt5eTgokpsvGHDvUsCB7FUsEZSBGc8Y';
 
 const EMPTY_CFG = {
   mode: 'one', amountMode: 'all', pct: 50, fixed: '1',
@@ -36,6 +37,10 @@ function Desk() {
   const [errors, setErrors] = useState([]);
   const [bal, setBal] = useState({});
   const [balInfo, setBalInfo] = useState({ on: false, done: 0, total: 0 });
+  const [balDone, setBalDone] = useState(false);
+  const [vouchers, setVouchers] = useState(null);
+  const [voucherInfo, setVoucherInfo] = useState({ on: false, done: 0, total: 0 });
+  const [scanNonce, setScanNonce] = useState(0);
   const [sel, setSel] = useState(new Set());
   const [cfg, setCfg] = useState(EMPTY_CFG);
   const [feeInfo, setFeeInfo] = useState({ fee: '0', ed: '0', buf: BUF.toString() });
@@ -54,6 +59,8 @@ function Desk() {
   const failedRef = useRef(new Set());
   const flags = useRef({ stop: false, pause: false });
   const persistAt = useRef(0);
+  const voucherDone = useRef(false);
+  const voucherTries = useRef(0);
 
   useEffect(() => { document.documentElement.setAttribute('data-theme', theme); }, [theme]);
 
@@ -80,6 +87,10 @@ function Desk() {
       const api = await chain.connect(RPC, (b) => setConn((c) => ({ ...c, status: 'on', block: b, err: '' })));
       const h = await api.rpc.chain.getHeader();
       setConn({ status: 'on', block: h.number.toNumber(), err: '' });
+      try {
+        const f = await chain.estimateFee(FEE_SAMPLE, FEE_SAMPLE, 10n ** 18n);
+        if (f > 0n) setFeeInfo((x) => ({ ...x, fee: f.toString() }));
+      } catch { /* keep fallback fee */ }
       return true;
     } catch (e) {
       setConn((c) => ({ status: 'err', block: c.block, err: String(e.message || e).slice(0, 120) }));
@@ -111,6 +122,7 @@ function Desk() {
       });
       setBal(res);
       setBalInfo({ on: false, done: addrs.length, total: addrs.length });
+      setBalDone(true);
       flash(`Balances loaded for ${addrs.length.toLocaleString()} wallets`);
     } catch (e) {
       setBalInfo({ on: false, done: 0, total: 0 });
@@ -141,6 +153,10 @@ function Desk() {
     }
     const merged = Array.from(map.values()).map((w, i) => ({ ...w, idx: i }));
     setWallets(merged);
+    voucherDone.current = false;
+    voucherTries.current = 0;
+    setVouchers(null);
+    setVoucherInfo({ on: false, done: 0, total: 0 });
     setErrors(errs.slice(0, 12));
     flash(`${incoming.length.toLocaleString()} entries parsed from ${fileList.length} file(s)`);
     await loadBal(merged);
@@ -148,6 +164,39 @@ function Desk() {
 
   function onClear() {
     setWallets([]); setSel(new Set()); setBal({}); setErrors([]); setPlanRes(null); setStep('import');
+    setBalDone(false); setVouchers(null); setVoucherInfo({ on: false, done: 0, total: 0 });
+    voucherDone.current = false; voucherTries.current = 0;
+  }
+
+  // ── voucher (G_n) scan: runs once after balances land ──
+  useEffect(() => {
+    if (!balDone || !wallets.length || conn.status !== 'on') return undefined;
+    if (voucherDone.current || vouchers || voucherTries.current >= 2) return undefined;
+    let alive = true;
+    (async () => {
+      voucherDone.current = true;
+      voucherTries.current += 1;
+      const addrs = wallets.map((w) => w.addr);
+      setVoucherInfo({ on: true, done: 0, total: addrs.length });
+      try {
+        const res = await chain.fetchVouchers(addrs, (d, t) => {
+          if (alive && (d === t || d % 4000 === 0)) setVoucherInfo({ on: true, done: d, total: t });
+        });
+        if (alive) { setVouchers(res); setVoucherInfo({ on: false, done: addrs.length, total: addrs.length }); }
+      } catch (e) {
+        voucherDone.current = false;
+        if (alive) { setVoucherInfo({ on: false, done: 0, total: 0 }); flash('Voucher scan failed: ' + String(e.message || e).slice(0, 70)); }
+      }
+    })();
+    return () => { alive = false; };
+  }, [balDone, wallets, conn.status, vouchers, scanNonce]);
+
+  function scanVouchersNow() {
+    voucherDone.current = false;
+    voucherTries.current = 0;
+    setVouchers(null);
+    setVoucherInfo({ on: false, done: 0, total: 0 });
+    setScanNonce((n) => n + 1);
   }
 
   function onExportWallets() {
@@ -312,6 +361,8 @@ function Desk() {
 
   function wipeKeys() {
     setWallets([]); setSel(new Set()); setBal({}); setPlanRes(null); setStep('import');
+    setBalDone(false); setVouchers(null); setVoucherInfo({ on: false, done: 0, total: 0 });
+    voucherDone.current = false; voucherTries.current = 0;
     logRef.current = []; setLogs([]);
     flash('All keys wiped from this tab memory');
   }
@@ -351,7 +402,7 @@ function Desk() {
         </nav>
         <div className="topbar-mid">
           {toast && <span className="badge info" style={{ display: 'inline-flex' }}>{toast}</span>}
-          <span className="net-pill" title={conn.err || RPC}>
+          <span className={`net-pill ${conn.status}`} title={conn.err || RPC}>
             <span className={`dot ${conn.status === 'on' ? 'on' : conn.status === 'err' ? 'err' : ''}`} />
             {conn.status === 'on' ? `${RPC.replace('wss://', '')} · #${conn.block.toLocaleString()}` : conn.status === 'connecting' ? 'connecting…' : conn.status === 'err' ? 'reconnecting…' : 'offline'}
           </span>
@@ -368,7 +419,8 @@ function Desk() {
             wallets={wallets} bal={bal} balInfo={balInfo} sel={sel} setSel={setSel}
             errors={errors} onFiles={onFiles} onLoadBal={() => loadBal(wallets)}
             onExportWallets={onExportWallets} onClear={onClear} doneLoad={doneRef.current}
-            totalFree={totalFree}
+            totalFree={totalFree} vouchers={vouchers} voucherInfo={voucherInfo}
+            onScanVouchers={scanVouchersNow} feePlanck={feeInfo.fee}
           />
         )}
         {step === 'compare' && <ComparePanel />}
