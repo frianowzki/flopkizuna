@@ -181,7 +181,7 @@ function Desk() {
       setVoucherInfo({ on: true, done: 0, total: addrs.length });
       try {
         const res = await scanVoucherPolicy(addrs, (d, t) => {
-          if (alive && (d === t || d % 10 === 0)) setVoucherInfo({ on: true, done: d, total: t });
+          if (alive && (d === t || d % 5 === 0)) setVoucherInfo({ on: true, done: d, total: t });
         });
         if (alive) { setVouchers(res); setVoucherInfo({ on: false, done: addrs.length, total: addrs.length }); }
       } catch (e) {

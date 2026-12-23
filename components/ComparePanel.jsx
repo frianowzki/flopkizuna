@@ -207,11 +207,14 @@ export default function ComparePanel() {
                 <button className={filter === 'all' ? 'on' : ''} onClick={() => setFilter('all')}>All shared</button>
                 <button className={filter === 'every' ? 'on' : ''} onClick={() => setFilter('every')}>In every file</button>
               </div>
-              <div className="field" style={{ width: 260 }}>
-                <div style={{ position: 'relative' }}>
-                  <Search size={14} style={{ position: 'absolute', left: 10, top: 11, color: 'var(--mut2)' }} />
-                  <input className="input" style={{ paddingLeft: 32 }} placeholder="Search address…" value={q} onChange={(e) => { setQ(e.target.value); setLimit(PAGE); }} />
-                </div>
+              <div className="search" style={{ width: 270 }}>
+                <Search size={14} />
+                <input placeholder="Search address…" value={q} onChange={(e) => { setQ(e.target.value); setLimit(PAGE); }} aria-label="Search address" />
+                {q && (
+                  <button className="search-x" type="button" title="Clear search" onClick={() => { setQ(''); setLimit(PAGE); }}>
+                    <X size={12} />
+                  </button>
+                )}
               </div>
               <span className="spacer" />
               <button className="btn btn-sm" disabled={!res.dup.length} onClick={() => downloadText('compare-duplicates.csv', dupToCsv(res), 'text/csv')}>Export CSV</button>

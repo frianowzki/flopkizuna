@@ -6,6 +6,7 @@ import { fmt, short } from '@/lib/flop';
 import AddrLink from './AddrLink';
 
 const PALETTE = ['var(--p1)', 'var(--p2)', 'var(--p3)', 'var(--p4)', 'var(--p5)', 'var(--p6)', 'var(--p7)', 'var(--p8)', 'var(--p9)'];
+const PIE_PALETTE = ['var(--q1)', 'var(--q2)', 'var(--q3)', 'var(--q4)', 'var(--q5)', 'var(--q6)', 'var(--q7)', 'var(--q8)', 'var(--q9)'];
 const BUCKETS = [
   [0, 0], [1e15, 0.1], [1e17, 1], [1e18, 5], [5e18, 10], [1e19, 50], [5e19, 100], [1e20, 1000], [1e21, Infinity],
 ];
@@ -98,8 +99,8 @@ export default function PortfolioPanel({ wallets, bal, sel }) {
             <div style={{ height: 260 }}>
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart accessibilityLayer={false}>
-                  <Pie data={pie} dataKey="value" nameKey="name" innerRadius="58%" outerRadius="84%" paddingAngle={2} stroke="none" isAnimationActive={false}>
-                    {pie.map((_, i) => <Cell key={i} fill={PALETTE[i % PALETTE.length]} />)}
+                  <Pie data={pie} dataKey="value" nameKey="name" innerRadius="56%" outerRadius="86%" paddingAngle={3} cornerRadius={4} stroke="var(--bg)" strokeWidth={2} isAnimationActive={false} activeShape={null}>
+                    {pie.map((_, i) => <Cell key={i} fill={PIE_PALETTE[i % PIE_PALETTE.length]} />)}
                   </Pie>
                   <Tooltip {...TIP} wrapperStyle={{ outline: 'none' }} formatter={(v) => `${Number(v).toLocaleString(undefined, { maximumFractionDigits: 2 })} FLOP`} />
                 </PieChart>
@@ -107,7 +108,7 @@ export default function PortfolioPanel({ wallets, bal, sel }) {
             </div>
             <div className="row tight" style={{ marginTop: 8 }}>
               {pie.slice(0, 6).map((p, i) => (
-                <span key={p.name} className="chart-legend" style={{ background: PALETTE[i % PALETTE.length] }}>
+                <span key={p.name} className="chart-legend" style={{ background: PIE_PALETTE[i % PIE_PALETTE.length] }}>
                   <span style={{ width: 6, height: 6, borderRadius: 99, background: 'rgba(0,0,0,.45)', display: 'inline-block' }} />
                   {p.name} · {(totalNum > 0 ? (p.value / totalNum) * 100 : 0).toFixed(1)}%
                 </span>
