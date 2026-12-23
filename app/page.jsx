@@ -10,7 +10,7 @@ import ExecutePanel from '@/components/ExecutePanel';
 import PortfolioPanel from '@/components/PortfolioPanel';
 import PasswordGate from '@/components/PasswordGate';
 import * as chain from '@/lib/chain';
-import { scanVoucherPolicy, VOUCHER_MAX_WALLETS } from '@/lib/vouchers';
+import { scanVoucherPolicy } from '@/lib/vouchers';
 import { parseWalletJson, downloadText, isValidAddress, fmt } from '@/lib/flop';
 import { buildPlan } from '@/lib/plan';
 import { kvGet, kvSet, kvDel } from '@/lib/store';
@@ -40,6 +40,7 @@ function Desk() {
   const [balInfo, setBalInfo] = useState({ on: false, done: 0, total: 0 });
   const [balDone, setBalDone] = useState(false);
   const [vouchers, setVouchers] = useState(null);
+  const [voucherPolicy, setVoucherPolicy] = useState(null);
   const [voucherInfo, setVoucherInfo] = useState({ on: false, done: 0, total: 0 });
   const [scanNonce, setScanNonce] = useState(0);
   const [sel, setSel] = useState(new Set());
@@ -157,7 +158,8 @@ function Desk() {
     voucherDone.current = false;
     voucherTries.current = 0;
     setVouchers(null);
-    setVoucherInfo({ on: false, done: 0, total: 0 });
+    setVoucherPolicy(null);
+    setVoucherInfo({ on: false, phase: '', done: 0, total: 0 });
     setErrors(errs.slice(0, 12));
     flash(`${incoming.length.toLocaleString()} entries parsed from ${fileList.length} file(s)`);
     await loadBal(merged);
@@ -165,11 +167,12 @@ function Desk() {
 
   function onClear() {
     setWallets([]); setSel(new Set()); setBal({}); setErrors([]); setPlanRes(null); setStep('import');
-    setBalDone(false); setVouchers(null); setVoucherInfo({ on: false, done: 0, total: 0 });
+    setBalDone(false); setVouchers(null); setVoucherPolicy(null); setVoucherInfo({ on: false, phase: '', done: 0, total: 0 });
     voucherDone.current = false; voucherTries.current = 0;
   }
 
-  // ── voucher (G_n model) scan: runs once after balances land ──
+  // ── vouchers: (1) on-chain voucher asset balance (authoritative, fast RPC batch)
+  //             (2) G_n policy estimate from explorer settled channels (secondary, slow) ──
   useEffect(() => {
     if (!balDone || !wallets.length || conn.status !== 'on') return undefined;
     if (voucherDone.current || vouchers || voucherTries.current >= 2) return undefined;
@@ -177,16 +180,32 @@ function Desk() {
     (async () => {
       voucherDone.current = true;
       voucherTries.current += 1;
-      const addrs = wallets.slice(0, VOUCHER_MAX_WALLETS).map((w) => w.addr);
-      setVoucherInfo({ on: true, done: 0, total: addrs.length });
+      const addrs = wallets.map((w) => w.addr);
+      setVoucherInfo({ on: true, phase: 'chain', done: 0, total: addrs.length });
       try {
-        const res = await scanVoucherPolicy(addrs, (d, t) => {
-          if (alive && (d === t || d % 5 === 0)) setVoucherInfo({ on: true, done: d, total: t });
+        const byAddr = await chain.fetchVouchers(addrs, (d, t) => {
+          if (alive && (d === t || d % 2000 === 0)) setVoucherInfo({ on: true, phase: 'chain', done: d, total: t });
         });
-        if (alive) { setVouchers(res); setVoucherInfo({ on: false, done: addrs.length, total: addrs.length }); }
+        let total = 0n;
+        let holders = 0;
+        for (const a of addrs) {
+          const v = byAddr[a];
+          if (v) { total += BigInt(v); holders++; }
+        }
+        if (!alive) return;
+        setVouchers({ byAddr, total: total.toString(), holders, scanned: addrs.length });
+        const polAddrs = addrs.slice(0, 1500);
+        setVoucherInfo({ on: true, phase: 'gn', done: 0, total: polAddrs.length, policyTotal: addrs.length });
+        try {
+          const pol = await scanVoucherPolicy(polAddrs, (d, t) => {
+            if (alive && (d === t || d % 5 === 0)) setVoucherInfo({ on: true, phase: 'gn', done: d, total: t, policyTotal: addrs.length });
+          });
+          if (alive) setVoucherPolicy(pol);
+        } catch { /* estimate is optional */ }
+        if (alive) setVoucherInfo({ on: false, phase: '', done: addrs.length, total: addrs.length });
       } catch (e) {
         voucherDone.current = false;
-        if (alive) { setVoucherInfo({ on: false, done: 0, total: 0 }); flash('Voucher scan failed: ' + String(e.message || e).slice(0, 70)); }
+        if (alive) { setVoucherInfo({ on: false, phase: '', done: 0, total: 0 }); flash('Voucher scan failed: ' + String(e.message || e).slice(0, 70)); }
       }
     })();
     return () => { alive = false; };
@@ -196,7 +215,8 @@ function Desk() {
     voucherDone.current = false;
     voucherTries.current = 0;
     setVouchers(null);
-    setVoucherInfo({ on: false, done: 0, total: 0 });
+    setVoucherPolicy(null);
+    setVoucherInfo({ on: false, phase: '', done: 0, total: 0 });
     setScanNonce((n) => n + 1);
   }
 
@@ -362,7 +382,7 @@ function Desk() {
 
   function wipeKeys() {
     setWallets([]); setSel(new Set()); setBal({}); setPlanRes(null); setStep('import');
-    setBalDone(false); setVouchers(null); setVoucherInfo({ on: false, done: 0, total: 0 });
+    setBalDone(false); setVouchers(null); setVoucherPolicy(null); setVoucherInfo({ on: false, phase: '', done: 0, total: 0 });
     voucherDone.current = false; voucherTries.current = 0;
     logRef.current = []; setLogs([]);
     flash('All keys wiped from this tab memory');
@@ -420,7 +440,7 @@ function Desk() {
             wallets={wallets} bal={bal} balInfo={balInfo} sel={sel} setSel={setSel}
             errors={errors} onFiles={onFiles} onLoadBal={() => loadBal(wallets)}
             onExportWallets={onExportWallets} onClear={onClear} doneLoad={doneRef.current}
-            totalFree={totalFree} voucherPolicy={vouchers} voucherInfo={voucherInfo}
+            totalFree={totalFree} vouchers={vouchers} voucherPolicy={voucherPolicy} voucherInfo={voucherInfo}
             onScanVouchers={scanVouchersNow} feePlanck={feeInfo.fee}
           />
         )}

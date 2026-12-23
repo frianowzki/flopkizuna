@@ -8,7 +8,7 @@ const FEE_FALLBACK = 220632000000000000n;
 
 export default function ImportPanel({
   wallets, bal, balInfo, sel, setSel, errors, onFiles, onLoadBal,
-  onExportWallets, onClear, doneLoad, totalFree, voucherPolicy, voucherInfo, onScanVouchers, feePlanck,
+  onExportWallets, onClear, doneLoad, totalFree, vouchers, voucherPolicy, voucherInfo, onScanVouchers, feePlanck,
 }) {
   const inp = useRef(null);
   const [over, setOver] = useState(false);
@@ -103,9 +103,23 @@ export default function ImportPanel({
           <div className="stat-v">{fmt(totalFree || 0n, 2)}</div>
           <div className="stat-s">live · {withBal.toLocaleString()} wallets funded</div>
         </div>
-        <div className="stat" style={{ '--sc': 'var(--p2)' }} title="New voucher model: Vouchers = min(paid FLOP, G_n × 2e-8). G_n (aggregateGn) is summed over every settled compute channel of each wallet, read from the FLOP explorer.">
-          <div className="stat-k">Voucher · G_n model</div>
-          {voucherInfo && voucherInfo.on ? (
+        <div className="stat" style={{ '--sc': 'var(--p2)' }} title="On-chain voucher asset (0x9eeb…76ee) balance held by the wallets in this file, read straight from the chain — same number the FLOP explorer /vouchers endpoint returns.">
+          <div className="stat-k">Voucher (on-chain)</div>
+          {voucherInfo && voucherInfo.on && voucherInfo.phase === 'chain' ? (
+            <>
+              <div className="stat-v">…</div>
+              <div className="stat-s">reading chain {voucherInfo.done.toLocaleString()} / {voucherInfo.total.toLocaleString()}</div>
+            </>
+          ) : (
+            <>
+              <div className="stat-v voucher-cell">{vouchers ? fmt(BigInt(vouchers.total), 2) : '—'}</div>
+              <div className="stat-s">{vouchers ? `${vouchers.holders.toLocaleString()} wallets hold vouchers` : 'voucher read not run yet'}</div>
+            </>
+          )}
+        </div>
+        <div className="stat" style={{ '--sc': 'var(--p7)' }} title="Secondary estimate under the G_n policy: sum of min(paid FLOP, G_n × 2e-8) over settled compute channels from the FLOP explorer. Computed on the first 1,500 wallets only (1+ explorer request per wallet).">
+          <div className="stat-k">G_n policy est.</div>
+          {voucherInfo && voucherInfo.on && voucherInfo.phase === 'gn' ? (
             <>
               <div className="stat-v">…</div>
               <div className="stat-s">scanning {voucherInfo.done.toLocaleString()} / {voucherInfo.total.toLocaleString()}</div>
@@ -113,12 +127,12 @@ export default function ImportPanel({
           ) : voucherPolicy ? (
             <>
               <div className="stat-v voucher-cell">{voucherPolicy.totalVoucher.toLocaleString(undefined, { maximumFractionDigits: 4 })}</div>
-              <div className="stat-s">FLOP · {Math.round(voucherPolicy.totalGn).toLocaleString()} G_n · {voucherPolicy.wallets.toLocaleString()} wallets · {voucherPolicy.settled.toLocaleString()} settled</div>
+              <div className="stat-s">FLOP est. · {Math.round(voucherPolicy.totalGn).toLocaleString()} G_n · {voucherPolicy.wallets.toLocaleString()} wallets · first {voucherPolicy.scanned.toLocaleString()}</div>
             </>
           ) : (
             <>
               <div className="stat-v">—</div>
-              <div className="stat-s">voucher scan not run yet</div>
+              <div className="stat-s">estimate not run yet</div>
             </>
           )}
         </div>
@@ -143,11 +157,16 @@ export default function ImportPanel({
         <div className="card-title">Balance + selection <span className="tag">{balInfo.on ? `${balInfo.done.toLocaleString()} / ${balInfo.total.toLocaleString()}` : (total ? 'balances not loaded yet' : '')}</span></div>
         {balInfo.on && <div className="bar" style={{ marginBottom: 12 }}><i style={{ width: Math.round(balInfo.done / Math.max(1, balInfo.total) * 100) + '%' }} /></div>}
         {voucherInfo && voucherInfo.on && <div className="bar" style={{ marginBottom: 12 }}><i style={{ width: Math.round(voucherInfo.done / Math.max(1, voucherInfo.total) * 100) + '%' }} /></div>}
+        {voucherInfo && voucherInfo.on && voucherInfo.phase === 'gn' && (
+          <div className="mut" style={{ fontSize: 12, marginBottom: 10 }}>
+            On-chain vouchers done. Now scanning G_n estimate {voucherInfo.done.toLocaleString()} / {voucherInfo.total.toLocaleString()} wallets{voucherInfo.policyTotal > voucherInfo.total ? ` (first ${voucherInfo.total.toLocaleString()} of ${voucherInfo.policyTotal.toLocaleString()})` : ''} — 1+ explorer request per wallet, this can take a few minutes.
+          </div>
+        )}
         <div className="row" style={{ marginBottom: 12 }}>
           <button className="btn btn-primary" disabled={!total || balInfo.on} onClick={onLoadBal}>{balInfo.on ? 'Loading…' : 'Load live balances'}</button>
           {onScanVouchers && (
             <button className="btn" disabled={!total || (voucherInfo && voucherInfo.on)} onClick={onScanVouchers}>
-              {voucherInfo && voucherInfo.on ? 'Scanning vouchers…' : 'Rescan vouchers (G_n)'}
+              {voucherInfo && voucherInfo.on ? 'Scanning vouchers…' : 'Rescan vouchers'}
             </button>
           )}
           <div className="spacer" />
@@ -171,14 +190,14 @@ export default function ImportPanel({
           </span>
           {note && <span className="badge warn">{note}</span>}
         </div>
-        {voucherPolicy && (voucherPolicy.scanned < total || voucherPolicy.capped > 0) && (
+        {voucherPolicy && (voucherPolicy.capped > 0 || voucherPolicy.failed > 0) && (
           <div className="row" style={{ marginBottom: 10 }}>
             <span className="badge warn">
-              Voucher scan: {voucherPolicy.scanned.toLocaleString()} of {total.toLocaleString()} wallets scanned{voucherPolicy.capped ? ` · ${voucherPolicy.capped} hit the channel page cap` : ''}{voucherPolicy.failed ? ` · ${voucherPolicy.failed} could not be read` : ''}
+              G_n est.: {voucherPolicy.scanned.toLocaleString()} wallets scanned{voucherPolicy.capped ? ` · ${voucherPolicy.capped} hit the channel page cap` : ''}{voucherPolicy.failed ? ` · ${voucherPolicy.failed} could not be read` : ''}
             </span>
           </div>
         )}
-        <WalletTable wallets={wallets} bal={bal} sel={sel} onToggle={toggle} voucherPolicy={voucherPolicy} minSend={minSend} />
+        <WalletTable wallets={wallets} bal={bal} sel={sel} onToggle={toggle} vouchers={vouchers} voucherPolicy={voucherPolicy} minSend={minSend} />
       </div>
     </div>
   );
