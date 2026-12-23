@@ -63,6 +63,7 @@ function Desk() {
   const persistAt = useRef(0);
   const voucherDone = useRef(false);
   const voucherTries = useRef(0);
+  const policyDone = useRef(false);
 
   useEffect(() => { document.documentElement.setAttribute('data-theme', theme); }, [theme]);
 
@@ -163,6 +164,7 @@ function Desk() {
     setWallets(merged);
     voucherDone.current = false;
     voucherTries.current = 0;
+    policyDone.current = false;
     setVouchers(null);
     setVoucherPolicy(null);
     setVoucherInfo({ on: false, phase: '', done: 0, total: 0 });
@@ -189,9 +191,16 @@ function Desk() {
       const addrs = wallets.map((w) => w.addr);
       setVoucherInfo({ on: true, phase: 'chain', done: 0, total: addrs.length });
       try {
-        const byAddr = await chain.fetchVouchers(addrs, (d, t) => {
+        let byAddr;
+        const prog = (d, t) => {
           if (alive && (d === t || d % 2000 === 0)) setVoucherInfo({ on: true, phase: 'chain', done: d, total: t });
-        });
+        };
+        try {
+          byAddr = await chain.fetchVouchers(addrs, prog);
+        } catch {
+          await doConnect();
+          byAddr = await chain.fetchVouchers(addrs, prog);
+        }
         let total = 0n;
         let holders = 0;
         for (const a of addrs) {
@@ -200,19 +209,12 @@ function Desk() {
         }
         if (!alive) return;
         setVouchers({ byAddr, total: total.toString(), holders, scanned: addrs.length });
-        setVoucherInfo({ on: true, phase: 'gn', done: 0, total: addrs.length });
-        try {
-          const pol = await scanVoucherPolicy(addrs, (d, t) => {
-            if (alive && (d === t || d % 5 === 0)) setVoucherInfo({ on: true, phase: 'gn', done: d, total: t });
-          });
-          if (alive) setVoucherPolicy(pol);
-        } catch { /* estimate is optional */ }
-        if (alive) setVoucherInfo({ on: false, phase: '', done: addrs.length, total: addrs.length });
+        setVoucherInfo({ on: false, phase: '', done: addrs.length, total: addrs.length });
       } catch (e) {
         voucherDone.current = false;
         if (alive) {
           setVoucherInfo({ on: false, phase: '', done: 0, total: 0 });
-          flash('Voucher scan failed: ' + String(e.message || e).slice(0, 70));
+          flash('Voucher read failed: ' + String(e.message || e).slice(0, 70));
           if (voucherTries.current < 2) { try { await chain.connect(RPC); } catch { /* ignore */ } setScanNonce((n) => n + 1); }
         }
       }
@@ -220,9 +222,31 @@ function Desk() {
     return () => { alive = false; };
   }, [balDone, wallets, conn.status, vouchers, scanNonce]);
 
+  // G_n policy estimate — separate effect so the chain result landing can't cancel it
+  useEffect(() => {
+    if (!vouchers || !wallets.length || voucherPolicy || policyDone.current) return undefined;
+    let alive = true;
+    policyDone.current = true;
+    const addrs = wallets.map((w) => w.addr);
+    (async () => {
+      setVoucherInfo({ on: true, phase: 'gn', done: 0, total: addrs.length });
+      try {
+        const pol = await scanVoucherPolicy(addrs, (d, t) => {
+          if (alive && (d === t || d % 5 === 0)) setVoucherInfo({ on: true, phase: 'gn', done: d, total: t });
+        });
+        if (alive) { setVoucherPolicy(pol); setVoucherInfo({ on: false, phase: '', done: addrs.length, total: addrs.length }); }
+      } catch {
+        policyDone.current = false;
+        if (alive) setVoucherInfo({ on: false, phase: '', done: 0, total: 0 });
+      }
+    })();
+    return () => { alive = false; };
+  }, [vouchers, wallets]);
+
   function scanVouchersNow() {
     voucherDone.current = false;
     voucherTries.current = 0;
+    policyDone.current = false;
     setVouchers(null);
     setVoucherPolicy(null);
     setVoucherInfo({ on: false, phase: '', done: 0, total: 0 });
