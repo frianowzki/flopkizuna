@@ -97,7 +97,7 @@ export default function ExecutePanel({
       </div>
 
       <div className="card">
-        <div className="card-title">Log <span className="tag">{logs.length.toLocaleString()} entri</span></div>
+        <div className="card-title">Log <span className="tag">{logs.length.toLocaleString()} entries</span></div>
         <VirtualTable
           cols="80px 1.3fr 1.3fr 0.7fr 0.9fr"
           head={['time', 'from', 'to', 'amount', 'status']}
