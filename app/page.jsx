@@ -10,6 +10,7 @@ import ExecutePanel from '@/components/ExecutePanel';
 import PortfolioPanel from '@/components/PortfolioPanel';
 import PasswordGate from '@/components/PasswordGate';
 import * as chain from '@/lib/chain';
+import { scanVoucherPolicy, VOUCHER_MAX_WALLETS } from '@/lib/vouchers';
 import { parseWalletJson, downloadText, isValidAddress, fmt } from '@/lib/flop';
 import { buildPlan } from '@/lib/plan';
 import { kvGet, kvSet, kvDel } from '@/lib/store';
@@ -168,7 +169,7 @@ function Desk() {
     voucherDone.current = false; voucherTries.current = 0;
   }
 
-  // ── voucher (G_n) scan: runs once after balances land ──
+  // ── voucher (G_n model) scan: runs once after balances land ──
   useEffect(() => {
     if (!balDone || !wallets.length || conn.status !== 'on') return undefined;
     if (voucherDone.current || vouchers || voucherTries.current >= 2) return undefined;
@@ -176,11 +177,11 @@ function Desk() {
     (async () => {
       voucherDone.current = true;
       voucherTries.current += 1;
-      const addrs = wallets.map((w) => w.addr);
+      const addrs = wallets.slice(0, VOUCHER_MAX_WALLETS).map((w) => w.addr);
       setVoucherInfo({ on: true, done: 0, total: addrs.length });
       try {
-        const res = await chain.fetchVouchers(addrs, (d, t) => {
-          if (alive && (d === t || d % 4000 === 0)) setVoucherInfo({ on: true, done: d, total: t });
+        const res = await scanVoucherPolicy(addrs, (d, t) => {
+          if (alive && (d === t || d % 10 === 0)) setVoucherInfo({ on: true, done: d, total: t });
         });
         if (alive) { setVouchers(res); setVoucherInfo({ on: false, done: addrs.length, total: addrs.length }); }
       } catch (e) {
@@ -419,7 +420,7 @@ function Desk() {
             wallets={wallets} bal={bal} balInfo={balInfo} sel={sel} setSel={setSel}
             errors={errors} onFiles={onFiles} onLoadBal={() => loadBal(wallets)}
             onExportWallets={onExportWallets} onClear={onClear} doneLoad={doneRef.current}
-            totalFree={totalFree} vouchers={vouchers} voucherInfo={voucherInfo}
+            totalFree={totalFree} voucherPolicy={vouchers} voucherInfo={voucherInfo}
             onScanVouchers={scanVouchersNow} feePlanck={feeInfo.fee}
           />
         )}

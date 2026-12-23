@@ -3,6 +3,12 @@ import { useState } from 'react';
 import VirtualTable from './VirtualTable';
 import { generateWallets, downloadText, short, toPlanck } from '@/lib/flop';
 
+const SPLIT_DESC = {
+  rr: 'Round-robin — wallets are dealt in order: wallet #1 → address 1, wallet #2 → address 2, … wrapping back to address 1. Same number of wallets per address, and the order matches your list.',
+  random: 'Random — the selected wallets are shuffled first, then dealt in turn. Same count per address as round-robin, but which wallet goes to which address is random every time the plan is built.',
+  balanced: 'Balanced — each wallet is sent to whichever address currently holds the smallest total FLOP. Every address ends up with roughly the same total value (wallet counts may differ).',
+};
+
 export default function PlanPanel({ cfg, setCfg, selCount, selectedWallets, onReview, reviewing, connected }) {
   const upd = (patch) => setCfg(c => ({ ...c, ...patch }));
   const [genCount, setGenCount] = useState('5');
@@ -15,6 +21,30 @@ export default function PlanPanel({ cfg, setCfg, selCount, selectedWallets, onRe
 
   function parseDests(text) {
     return text.split(/\s+/).map(s => s.trim()).filter(Boolean);
+  }
+  function parseAddrList(text) {
+    return Array.from(new Set(text.split(/[\s,;]+/).map(s => s.trim()).filter(Boolean)));
+  }
+  function fillSessionAddrs(i) {
+    const ss = cfg.sessions || [];
+    const used = new Set();
+    ss.forEach((s, k) => { if (k !== i) (s.addrs || []).forEach(a => used.add(a)); });
+    const cur = new Set((ss[i] && ss[i].addrs) || []);
+    const pool = selectedWallets.map(w => w.addr).filter(a => !used.has(a) && !cur.has(a));
+    const pct = Number(ss[i] && ss[i].pct) || 0;
+    const want = pct > 0 ? Math.max(1, Math.round(selCount * pct / 100)) : selCount;
+    const next = Array.from(cur).concat(pool.slice(0, Math.max(0, want - cur.size)));
+    updSession(i, { addrs: next });
+  }
+  function sessionStats() {
+    const ss = cfg.sessions || [];
+    const pinned = new Set();
+    ss.forEach(s => (s.addrs || []).forEach(a => pinned.add(a)));
+    const inSel = new Set(selectedWallets.map(w => w.addr));
+    let pinnedInSel = 0;
+    for (const a of pinned) if (inSel.has(a)) pinnedInSel++;
+    const auto = ss.filter(s => !(s.addrs || []).length).length;
+    return { pinnedInSel, auto, pinnedOutside: pinned.size - pinnedInSel };
   }
   function autoSessions() {
     const k = Math.max(1, Math.min(200, Number(kSess) || 5));
@@ -117,6 +147,10 @@ export default function PlanPanel({ cfg, setCfg, selCount, selectedWallets, onRe
                 {cfg.destinations?.length || 0} addresses · selected wallets are distributed across them
               </span>
             </div>
+            <div className="note" style={{ fontSize: 12.5 }}>
+              <b>{({ rr: 'Round-robin', random: 'Random', balanced: 'Balanced' })[cfg.splitAssign || 'rr']}:</b>{' '}
+              {SPLIT_DESC[cfg.splitAssign || 'rr']}
+            </div>
           </div>
         )}
 
@@ -130,26 +164,54 @@ export default function PlanPanel({ cfg, setCfg, selCount, selectedWallets, onRe
               <span className="mut" style={{ fontSize: 12 }}>Each session can be run separately in the Execute step</span>
             </div>
             {(cfg.sessions || []).map((s, i) => (
-              <div key={i} className="row" style={{ alignItems: 'flex-end' }}>
-                <div className="field" style={{ width: 150 }}>
-                  <div className="label">Label</div>
-                  <input className="input" value={s.label || ''} onChange={(e) => updSession(i, { label: e.target.value })} />
+              <div key={i} className="stack" style={{ gap: 8, paddingBottom: 12, borderBottom: '1px solid var(--line)' }}>
+                <div className="row" style={{ alignItems: 'flex-end' }}>
+                  <div className="field" style={{ width: 150 }}>
+                    <div className="label">Label</div>
+                    <input className="input" value={s.label || ''} onChange={(e) => updSession(i, { label: e.target.value })} />
+                  </div>
+                  <div className="field" style={{ flex: 1, minWidth: 220 }}>
+                    <div className="label">Destination</div>
+                    <input className="input mono" placeholder="5..." value={s.dest || ''} onChange={(e) => updSession(i, { dest: e.target.value.trim() })} />
+                  </div>
+                  <div className="field" style={{ width: 96 }}>
+                    <div className="label">% auto</div>
+                    <input className="input" value={s.pct ?? 0} onChange={(e) => updSession(i, { pct: Number(e.target.value) || 0 })} />
+                  </div>
+                  <button className="btn btn-danger btn-sm" onClick={() => upd({ sessions: (cfg.sessions || []).filter((_, k) => k !== i) })}>×</button>
                 </div>
-                <div className="field" style={{ flex: 1, minWidth: 260 }}>
-                  <div className="label">Destination</div>
-                  <input className="input mono" placeholder="5..." value={s.dest || ''} onChange={(e) => updSession(i, { dest: e.target.value.trim() })} />
+                <div className="field">
+                  <div className="label" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    Wallets for this session {(s.addrs || []).length ? `· ${(s.addrs || []).length.toLocaleString()} pinned` : '· optional'}
+                    <button className="btn btn-sm" type="button" onClick={() => fillSessionAddrs(i)}>+ fill from selected ({selCount.toLocaleString()})</button>
+                    {(s.addrs || []).length > 0 && (
+                      <button className="btn btn-sm btn-ghost" type="button" onClick={() => updSession(i, { addrs: [] })}>clear list</button>
+                    )}
+                  </div>
+                  <textarea
+                    className="area"
+                    style={{ minHeight: 54 }}
+                    placeholder="Paste wallet addresses (5...), one per line or comma separated. Leave empty to auto-slice by %."
+                    value={(s.addrs || []).join('\n')}
+                    onChange={(e) => updSession(i, { addrs: parseAddrList(e.target.value) })}
+                  />
                 </div>
-                <div className="field" style={{ width: 100 }}>
-                  <div className="label">% wallet</div>
-                  <input className="input" value={s.pct ?? 0} onChange={(e) => updSession(i, { pct: Number(e.target.value) || 0 })} />
-                </div>
-                <button className="btn btn-danger btn-sm" onClick={() => upd({ sessions: (cfg.sessions || []).filter((_, k) => k !== i) })}>×</button>
               </div>
             ))}
-            {(cfg.sessions || []).length === 0 && <div className="note">No sessions yet. Click <b>Auto-split evenly</b> (e.g. 5 = wallets split into 5 slices for 5 different addresses).</div>}
+            {(cfg.sessions || []).length === 0 && <div className="note">No sessions yet. Click <b>Auto-split evenly</b> (e.g. 5 = wallets split into 5 slices for 5 different addresses), or <b>+ Add session</b> and paste the exact wallets you want in it.</div>}
             {(cfg.sessions || []).length > 0 && (() => {
-              const sum = (cfg.sessions || []).reduce((a, s) => a + (Number(s.pct) || 0), 0);
-              return <div className="mut" style={{ fontSize: 12 }}>Total pct: {sum}% → {selCount.toLocaleString()} wallets across {(cfg.sessions || []).length} sessions</div>;
+              const st = sessionStats();
+              return (
+                <div className="stack" style={{ gap: 6 }}>
+                  <div className="mut" style={{ fontSize: 12 }}>
+                    {st.pinnedInSel.toLocaleString()} selected wallets pinned to sessions · {st.auto} session(s) will auto-slice the rest by %
+                    {st.pinnedOutside > 0 ? ` · ${st.pinnedOutside.toLocaleString()} pinned address(es) are not in the current selection` : ''}
+                  </div>
+                  <div className="note" style={{ fontSize: 12.5 }}>
+                    <b>Picking wallets for a session:</b> paste the exact wallet addresses into a session&apos;s box (or press <b>+ fill from selected</b> to take {selCount.toLocaleString()} selected wallets, sized by that session&apos;s % value). Pinned wallets only ever go to that session&apos;s destination. Sessions with an empty box share whatever selected wallets are left over, split by their % weights. Wallets not pinned and not covered by an auto-slice show up as <b>not in a session</b> in Review.
+                  </div>
+                </div>
+              );
             })()}
           </div>
         )}

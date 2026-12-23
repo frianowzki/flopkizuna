@@ -8,7 +8,7 @@ const FEE_FALLBACK = 220632000000000000n;
 
 export default function ImportPanel({
   wallets, bal, balInfo, sel, setSel, errors, onFiles, onLoadBal,
-  onExportWallets, onClear, doneLoad, totalFree, vouchers, voucherInfo, onScanVouchers, feePlanck,
+  onExportWallets, onClear, doneLoad, totalFree, voucherPolicy, voucherInfo, onScanVouchers, feePlanck,
 }) {
   const inp = useRef(null);
   const [over, setOver] = useState(false);
@@ -27,14 +27,6 @@ export default function ImportPanel({
   const minSend = fee + ED;
   const eligibleAddrs = wallets.filter(w => bal[w.addr] && BigInt(bal[w.addr].free || '0') > minSend).map(w => w.addr);
   const eligibleSet = new Set(eligibleAddrs);
-
-  let vTotal = 0n, vHolders = 0;
-  if (vouchers) {
-    for (const w of wallets) {
-      const v = vouchers[w.addr];
-      if (v) { vTotal += BigInt(v); vHolders++; }
-    }
-  }
 
   function pickCount(n, label) {
     const k = Math.min(n, eligibleAddrs.length);
@@ -111,17 +103,22 @@ export default function ImportPanel({
           <div className="stat-v">{fmt(totalFree || 0n, 2)}</div>
           <div className="stat-s">live · {withBal.toLocaleString()} wallets funded</div>
         </div>
-        <div className="stat" title="Voucher (G_n) minted from settled compute, held on-chain by the wallets in this file">
-          <div className="stat-k">Voucher (G_n)</div>
+        <div className="stat" title="New voucher model: Vouchers = min(paid FLOP, G_n × 2e-8). G_n (aggregateGn) is summed over every settled compute channel of each wallet, read from the FLOP explorer.">
+          <div className="stat-k">Voucher · G_n model</div>
           {voucherInfo && voucherInfo.on ? (
             <>
               <div className="stat-v">…</div>
               <div className="stat-s">scanning {voucherInfo.done.toLocaleString()} / {voucherInfo.total.toLocaleString()}</div>
             </>
+          ) : voucherPolicy ? (
+            <>
+              <div className="stat-v voucher-cell">{voucherPolicy.totalVoucher.toLocaleString(undefined, { maximumFractionDigits: 4 })}</div>
+              <div className="stat-s">FLOP · {Math.round(voucherPolicy.totalGn).toLocaleString()} G_n · {voucherPolicy.wallets.toLocaleString()} wallets · {voucherPolicy.settled.toLocaleString()} settled</div>
+            </>
           ) : (
             <>
-              <div className="stat-v voucher-cell">{vouchers ? fmt(vTotal, 2) : '—'}</div>
-              <div className="stat-s">{vouchers ? `${vHolders.toLocaleString()} wallets earned` : 'voucher scan not run yet'}</div>
+              <div className="stat-v">—</div>
+              <div className="stat-s">voucher scan not run yet</div>
             </>
           )}
         </div>
@@ -150,7 +147,7 @@ export default function ImportPanel({
           <button className="btn btn-primary" disabled={!total || balInfo.on} onClick={onLoadBal}>{balInfo.on ? 'Loading…' : 'Load live balances'}</button>
           {onScanVouchers && (
             <button className="btn" disabled={!total || (voucherInfo && voucherInfo.on)} onClick={onScanVouchers}>
-              {voucherInfo && voucherInfo.on ? 'Scanning vouchers…' : 'Scan vouchers'}
+              {voucherInfo && voucherInfo.on ? 'Scanning vouchers…' : 'Rescan vouchers (G_n)'}
             </button>
           )}
           <div className="spacer" />
@@ -174,7 +171,14 @@ export default function ImportPanel({
           </span>
           {note && <span className="badge warn">{note}</span>}
         </div>
-        <WalletTable wallets={wallets} bal={bal} sel={sel} onToggle={toggle} vouchers={vouchers} minSend={minSend} />
+        {voucherPolicy && (voucherPolicy.scanned < total || voucherPolicy.capped > 0) && (
+          <div className="row" style={{ marginBottom: 10 }}>
+            <span className="badge warn">
+              Voucher scan: {voucherPolicy.scanned.toLocaleString()} of {total.toLocaleString()} wallets scanned{voucherPolicy.capped ? ` · ${voucherPolicy.capped} hit the channel page cap` : ''}{voucherPolicy.failed ? ` · ${voucherPolicy.failed} could not be read` : ''}
+            </span>
+          </div>
+        )}
+        <WalletTable wallets={wallets} bal={bal} sel={sel} onToggle={toggle} voucherPolicy={voucherPolicy} minSend={minSend} />
       </div>
     </div>
   );

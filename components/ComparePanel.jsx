@@ -11,6 +11,7 @@ export default function ComparePanel() {
   const [res, setRes] = useState(null);
   const [busy, setBusy] = useState(false);
   const [scannedAt, setScannedAt] = useState(0);
+  const [scannedTime, setScannedTime] = useState('');
   const [msg, setMsg] = useState('');
   const [over, setOver] = useState(false);
   const [filter, setFilter] = useState('all'); // all | every | some
@@ -30,23 +31,30 @@ export default function ComparePanel() {
     if (next.length) setFiles((prev) => [...prev, ...next]);
   }
 
-  async function scan() {
+  async function scan(manual = false) {
     if (files.length < 2) { setRes(null); return; }
     setBusy(true);
-    setMsg('');
+    if (!manual) setMsg('');
     setLimit(PAGE);
     const t0 = Date.now();
     try {
       const r = await compareFiles(files);
+      const ms = Date.now() - t0;
       setRes(r);
-      setScannedAt(Date.now() - t0);
-    } catch { /* keep previous result */ }
+      setScannedAt(ms);
+      setScannedTime(new Date().toLocaleTimeString());
+      if (manual) {
+        setMsg(`Rescanned ${r.files.length} files at ${new Date().toLocaleTimeString()} in ${ms} ms — ${r.totalEntries.toLocaleString()} rows, ${r.totalUnique.toLocaleString()} unique, ${r.dupAddrs.toLocaleString()} shared.`);
+      }
+    } catch (e) {
+      setMsg('Scan failed: ' + String((e && e.message) || e).slice(0, 90));
+    }
     setBusy(false);
   }
 
   useEffect(() => {
-    if (files.length < 2) { setRes(null); return; }
-    scan();
+    if (files.length < 2) { setRes(null); setMsg(''); return; }
+    scan(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [files]);
 
@@ -116,11 +124,11 @@ export default function ComparePanel() {
         <div className="card"><div className="note">Add at least one more file to compare. Currently: <b>{files[0].name}</b>.</div></div>
       )}
 
-      {busy && (
-        <div className="card"><div className="note">Comparing {files.length} files…</div></div>
+      {busy && !res && (
+        <div className="card"><div className="note">Scanning {files.length} files…</div></div>
       )}
 
-      {res && !busy && (
+      {res && (
         <>
           <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(196px, 1fr))' }}>
             <div className="stat"><div className="stat-k">Files</div><div className="stat-v">{res.files.length}</div><div className="stat-s">{res.files.map((f) => f.entries.toLocaleString()).join(' · ')} entries</div></div>
@@ -131,17 +139,18 @@ export default function ComparePanel() {
 
           <div className="card">
             <div className="row">
-              <button className="btn" disabled={busy} onClick={scan}>
+              <button className="btn" disabled={busy} onClick={() => scan(true)}>
                 <RefreshCw size={14} /> {busy ? 'Scanning…' : 'Scan again'}
               </button>
               <button className="btn btn-primary" disabled={busy || !res.unique.length} onClick={compress}>
                 <Minimize2 size={14} /> Compress → unique JSON
               </button>
               <span className="mut" style={{ fontSize: 12 }}>
-                {res.files.length} files · {res.totalEntries.toLocaleString()} rows → {res.totalUnique.toLocaleString()} unique{(scannedAt ? ` · scanned in ${scannedAt} ms` : '')}
+                {res.files.length} files · {res.totalEntries.toLocaleString()} rows → {res.totalUnique.toLocaleString()} unique{scannedAt ? ` · last scan ${scannedTime} (${scannedAt} ms)` : ''}
               </span>
             </div>
-            {msg && <div className="note" style={{ marginTop: 10, borderLeftColor: 'var(--ok)' }}>{msg}</div>}
+            {msg && <div className="note" style={{ marginTop: 10 }}>{msg}</div>}
+            {busy && res && <div className="note" style={{ marginTop: 10 }}>Scanning {files.length} files…</div>}
           </div>
 
           <div className="card">
