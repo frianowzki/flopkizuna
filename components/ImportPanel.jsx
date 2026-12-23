@@ -117,7 +117,7 @@ export default function ImportPanel({
             </>
           )}
         </div>
-        <div className="stat" style={{ '--sc': 'var(--p7)' }} title="Secondary estimate under the G_n policy: sum of min(paid FLOP, G_n × 2e-8) over settled compute channels from the FLOP explorer. Computed on the first 1,500 wallets only (1+ explorer request per wallet).">
+        <div className="stat" style={{ '--sc': 'var(--p7)' }} title="New G_n voucher policy estimate: sum of min(paid FLOP, G_n × 2e-8) over every settled compute channel of every wallet in the file, read from the FLOP explorer (aggregateGn). 1+ explorer request per wallet, so it takes a few minutes on big files.">
           <div className="stat-k">G_n policy est.</div>
           {voucherInfo && voucherInfo.on && voucherInfo.phase === 'gn' ? (
             <>
@@ -127,7 +127,7 @@ export default function ImportPanel({
           ) : voucherPolicy ? (
             <>
               <div className="stat-v voucher-cell">{voucherPolicy.totalVoucher.toLocaleString(undefined, { maximumFractionDigits: 4 })}</div>
-              <div className="stat-s">FLOP est. · {Math.round(voucherPolicy.totalGn).toLocaleString()} G_n · {voucherPolicy.wallets.toLocaleString()} wallets · first {voucherPolicy.scanned.toLocaleString()}</div>
+              <div className="stat-s">FLOP est. · {Math.round(voucherPolicy.totalGn).toLocaleString()} G_n · {voucherPolicy.wallets.toLocaleString()} wallets{voucherPolicy.failed ? ` · ${voucherPolicy.failed.toLocaleString()} unreadable` : ''}</div>
             </>
           ) : (
             <>
@@ -159,7 +159,7 @@ export default function ImportPanel({
         {voucherInfo && voucherInfo.on && <div className="bar" style={{ marginBottom: 12 }}><i style={{ width: Math.round(voucherInfo.done / Math.max(1, voucherInfo.total) * 100) + '%' }} /></div>}
         {voucherInfo && voucherInfo.on && voucherInfo.phase === 'gn' && (
           <div className="mut" style={{ fontSize: 12, marginBottom: 10 }}>
-            On-chain vouchers done. Now scanning G_n estimate {voucherInfo.done.toLocaleString()} / {voucherInfo.total.toLocaleString()} wallets{voucherInfo.policyTotal > voucherInfo.total ? ` (first ${voucherInfo.total.toLocaleString()} of ${voucherInfo.policyTotal.toLocaleString()})` : ''} — 1+ explorer request per wallet, this can take a few minutes.
+            On-chain vouchers done. Now scanning the G_n policy estimate {voucherInfo.done.toLocaleString()} / {voucherInfo.total.toLocaleString()} wallets — 1+ explorer request per wallet, big files need several minutes.
           </div>
         )}
         <div className="row" style={{ marginBottom: 12 }}>

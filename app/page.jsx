@@ -194,11 +194,10 @@ function Desk() {
         }
         if (!alive) return;
         setVouchers({ byAddr, total: total.toString(), holders, scanned: addrs.length });
-        const polAddrs = addrs.slice(0, 1500);
-        setVoucherInfo({ on: true, phase: 'gn', done: 0, total: polAddrs.length, policyTotal: addrs.length });
+        setVoucherInfo({ on: true, phase: 'gn', done: 0, total: addrs.length });
         try {
-          const pol = await scanVoucherPolicy(polAddrs, (d, t) => {
-            if (alive && (d === t || d % 5 === 0)) setVoucherInfo({ on: true, phase: 'gn', done: d, total: t, policyTotal: addrs.length });
+          const pol = await scanVoucherPolicy(addrs, (d, t) => {
+            if (alive && (d === t || d % 5 === 0)) setVoucherInfo({ on: true, phase: 'gn', done: d, total: t });
           });
           if (alive) setVoucherPolicy(pol);
         } catch { /* estimate is optional */ }
