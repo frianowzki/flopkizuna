@@ -200,10 +200,23 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
 .drop-sub { color: var(--mut); font-size: 12.5px; margin-top: 4px; }
 
 /* ── stats ───────────────────────────────── */
-.stat { background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
-.stat-k { font-size: 10.5px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--mut2); }
-.stat-v { font-family: var(--mono); font-size: 20px; margin-top: 4px; letter-spacing: -0.02em; }
-.stat-s { font-size: 12px; color: var(--mut); margin-top: 2px; }
+.stat {
+  position: relative; overflow: hidden;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--panel2) 92%, transparent), var(--panel));
+  border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px 13px;
+}
+.stat::before {
+  content: ''; position: absolute; left: 0; top: 14px; bottom: 14px; width: 2px; border-radius: 2px;
+  background: var(--sc, var(--acc)); opacity: .95;
+}
+.stat::after {
+  content: ''; position: absolute; right: -42px; top: -42px; width: 118px; height: 118px; border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--sc, var(--acc)) 22%, transparent) 0%, transparent 70%);
+  pointer-events: none;
+}
+.stat-k { position: relative; font-size: 10px; letter-spacing: 0.13em; text-transform: uppercase; color: var(--mut); }
+.stat-v { position: relative; font-family: var(--mono); font-size: 23px; font-weight: 600; margin-top: 6px; letter-spacing: -0.02em; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.stat-s { position: relative; font-size: 11.5px; color: var(--mut2); margin-top: 4px; }
 
 /* ── table / virtual list ────────────────── */
 .tbl { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--bg2); }
@@ -326,3 +339,21 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
   .footer { font-size: 11px; }
   .footer .spacer + span { display: none; }
 }
+
+/* ── chart palette + accent per card ─────── */
+:root {
+  --p1: #7dd3fc; --p2: #a78bfa; --p3: #f472b6; --p4: #fb923c; --p5: #4ade80;
+  --p6: #facc15; --p7: #2dd4bf; --p8: #f87171; --p9: #c084fc;
+}
+[data-theme='light'] {
+  --p1: #0284c7; --p2: #7c3aed; --p3: #db2777; --p4: #ea580c; --p5: #16a34a;
+  --p6: #ca8a04; --p7: #0d9488; --p8: #dc2626; --p9: #9333ea;
+}
+.addr-link {
+  color: inherit; text-decoration: none;
+  border-bottom: 1px dotted color-mix(in srgb, var(--mut2) 55%, transparent);
+  transition: color .12s, border-color .12s;
+}
+.addr-link:hover { color: var(--p1); border-bottom-color: var(--p1); }
+.footer { justify-content: center; }
+.chart-legend { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 500; color: #0b0c0e; border: 0; }

@@ -93,17 +93,17 @@ export default function ImportPanel({
       </div>
 
       <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))' }}>
-        <div className="stat">
+        <div className="stat" style={{ '--sc': 'var(--p1)' }}>
           <div className="stat-k">Wallets loaded</div>
           <div className="stat-v">{total.toLocaleString()}</div>
           <div className="stat-s">{wallets.filter(w => w.hasSeed).length.toLocaleString()} with signing key</div>
         </div>
-        <div className="stat">
+        <div className="stat" style={{ '--sc': 'var(--p5)' }}>
           <div className="stat-k">Total FLOP in file</div>
           <div className="stat-v">{fmt(totalFree || 0n, 2)}</div>
           <div className="stat-s">live · {withBal.toLocaleString()} wallets funded</div>
         </div>
-        <div className="stat" title="New voucher model: Vouchers = min(paid FLOP, G_n × 2e-8). G_n (aggregateGn) is summed over every settled compute channel of each wallet, read from the FLOP explorer.">
+        <div className="stat" style={{ '--sc': 'var(--p2)' }} title="New voucher model: Vouchers = min(paid FLOP, G_n × 2e-8). G_n (aggregateGn) is summed over every settled compute channel of each wallet, read from the FLOP explorer.">
           <div className="stat-k">Voucher · G_n model</div>
           {voucherInfo && voucherInfo.on ? (
             <>
@@ -122,17 +122,17 @@ export default function ImportPanel({
             </>
           )}
         </div>
-        <div className="stat">
+        <div className="stat" style={{ '--sc': 'var(--p6)' }}>
           <div className="stat-k">Selected</div>
           <div className="stat-v">{sel.size.toLocaleString()}</div>
           <div className="stat-s">{total ? Math.round(sel.size / total * 100) + '% of total' : '—'}</div>
         </div>
-        <div className="stat">
+        <div className="stat" style={{ '--sc': 'var(--p7)' }}>
           <div className="stat-k">Selected balance</div>
           <div className="stat-v">{fmt(selFree, 2)}</div>
           <div className="stat-s">FLOP (live)</div>
         </div>
-        <div className="stat">
+        <div className="stat" style={{ '--sc': 'var(--p3)' }}>
           <div className="stat-k">Completed</div>
           <div className="stat-v">{(doneLoad ? Object.keys(doneLoad).length : 0).toLocaleString()}</div>
           <div className="stat-s">tx already confirmed</div>

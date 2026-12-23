@@ -3,8 +3,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AreaChart, Area, ResponsiveContainer, Tooltip, XAxis, YAxis, PieChart, Pie, Cell, BarChart, Bar, CartesianGrid } from 'recharts';
 import { fmt, short } from '@/lib/flop';
+import AddrLink from './AddrLink';
 
-const PALETTE = ['var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--c4)', 'var(--c5)', 'var(--c6)', 'var(--c7)', 'var(--c8)', 'var(--c9)'];
+const PALETTE = ['var(--p1)', 'var(--p2)', 'var(--p3)', 'var(--p4)', 'var(--p5)', 'var(--p6)', 'var(--p7)', 'var(--p8)', 'var(--p9)'];
 const BUCKETS = [
   [0, 0], [1e15, 0.1], [1e17, 1], [1e18, 5], [5e18, 10], [1e19, 50], [5e19, 100], [1e20, 1000], [1e21, Infinity],
 ];
@@ -67,10 +68,10 @@ export default function PortfolioPanel({ wallets, bal, sel }) {
   return (
     <div className="grid">
       <div className="grid g4">
-        <div className="stat"><div className="stat-k">Total portfolio</div><div className="stat-v">{fmt(stats.total, 2)}</div><div className="stat-s">FLOP across {stats.rows.length.toLocaleString()} loaded wallets</div></div>
-        <div className="stat"><div className="stat-k">Funded wallets</div><div className="stat-v">{stats.funded.toLocaleString()}</div><div className="stat-s">{fundedPct}% of loaded wallets</div></div>
-        <div className="stat"><div className="stat-k">Selected share</div><div className="stat-v">{sharePct.toFixed(2)}%</div><div className="stat-s">{fmt(stats.selected, 2)} FLOP selected</div></div>
-        <div className="stat"><div className="stat-k">Top 10 concentration</div><div className="stat-v">{stats.top10Pct.toFixed(2)}%</div><div className="stat-s">{fmt(stats.top10, 2)} FLOP in top 10 wallets</div></div>
+        <div className="stat" style={{ '--sc': 'var(--p5)' }}><div className="stat-k">Total portfolio</div><div className="stat-v">{fmt(stats.total, 2)}</div><div className="stat-s">FLOP across {stats.rows.length.toLocaleString()} loaded wallets</div></div>
+        <div className="stat" style={{ '--sc': 'var(--p1)' }}><div className="stat-k">Funded wallets</div><div className="stat-v">{stats.funded.toLocaleString()}</div><div className="stat-s">{fundedPct}% of loaded wallets</div></div>
+        <div className="stat" style={{ '--sc': 'var(--p6)' }}><div className="stat-k">Selected share</div><div className="stat-v">{sharePct.toFixed(2)}%</div><div className="stat-s">{fmt(stats.selected, 2)} FLOP selected</div></div>
+        <div className="stat" style={{ '--sc': 'var(--p3)' }}><div className="stat-k">Top 10 concentration</div><div className="stat-v">{stats.top10Pct.toFixed(2)}%</div><div className="stat-s">{fmt(stats.top10, 2)} FLOP in top 10 wallets</div></div>
       </div>
 
       {mounted && (
@@ -83,8 +84,10 @@ export default function PortfolioPanel({ wallets, bal, sel }) {
                   <CartesianGrid stroke="var(--line)" strokeDasharray="3 3" vertical={false} />
                   <XAxis dataKey="name" tick={{ fill: 'var(--mut)', fontSize: 11 }} stroke="var(--line2)" />
                   <YAxis tick={{ fill: 'var(--mut)', fontSize: 11 }} stroke="var(--line2)" allowDecimals={false} />
-                  <Tooltip {...TIP} cursor={{ fill: 'transparent', stroke: 'none' }} itemStyle={{ color: 'var(--acc)' }} wrapperStyle={{ outline: 'none' }} />
-                  <Bar dataKey="wallets" fill="var(--acc)" radius={[5, 5, 0, 0]} isAnimationActive={false} activeBar={false} />
+                  <Tooltip {...TIP} cursor={{ fill: 'transparent', stroke: 'none' }} itemStyle={{ color: 'var(--p1)' }} wrapperStyle={{ outline: 'none' }} />
+                  <Bar dataKey="wallets" radius={[5, 5, 0, 0]} isAnimationActive={false} activeBar={false}>
+                    {stats.buckets.map((_, i) => <Cell key={i} fill={PALETTE[i % PALETTE.length]} />)}
+                  </Bar>
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -104,7 +107,8 @@ export default function PortfolioPanel({ wallets, bal, sel }) {
             </div>
             <div className="row tight" style={{ marginTop: 8 }}>
               {pie.slice(0, 6).map((p, i) => (
-                <span key={p.name} className="badge" style={{ borderColor: PALETTE[i % PALETTE.length], color: PALETTE[i % PALETTE.length] }}>
+                <span key={p.name} className="chart-legend" style={{ background: PALETTE[i % PALETTE.length] }}>
+                  <span style={{ width: 6, height: 6, borderRadius: 99, background: 'rgba(0,0,0,.45)', display: 'inline-block' }} />
                   {p.name} · {(totalNum > 0 ? (p.value / totalNum) * 100 : 0).toFixed(1)}%
                 </span>
               ))}
@@ -118,15 +122,16 @@ export default function PortfolioPanel({ wallets, bal, sel }) {
                 <AreaChart data={stats.buckets} margin={{ top: 8, right: 8, left: 0, bottom: 4 }} accessibilityLayer={false}>
                   <defs>
                     <linearGradient id="pfArea" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="var(--acc)" stopOpacity={0.35} />
-                      <stop offset="100%" stopColor="var(--acc)" stopOpacity={0} />
+                      <stop offset="0%" stopColor="var(--p1)" stopOpacity={0.42} />
+                      <stop offset="55%" stopColor="var(--p2)" stopOpacity={0.18} />
+                      <stop offset="100%" stopColor="var(--p7)" stopOpacity={0} />
                     </linearGradient>
                   </defs>
                   <CartesianGrid stroke="var(--line)" strokeDasharray="3 3" vertical={false} />
                   <XAxis dataKey="name" tick={{ fill: 'var(--mut)', fontSize: 11 }} stroke="var(--line2)" />
                   <YAxis tick={{ fill: 'var(--mut)', fontSize: 11 }} stroke="var(--line2)" tickFormatter={(v) => (v >= 1000 ? `${Math.round(v / 1000)}k` : v)} />
                   <Tooltip {...TIP} cursor={{ stroke: 'var(--line2)', strokeWidth: 1 }} wrapperStyle={{ outline: 'none' }} formatter={(v) => `${Number(v).toLocaleString(undefined, { maximumFractionDigits: 2 })} FLOP`} />
-                  <Area type="monotone" dataKey="value" stroke="var(--acc)" strokeWidth={2} fill="url(#pfArea)" isAnimationActive={false} activeDot={{ r: 0, strokeWidth: 0 }} />
+                  <Area type="monotone" dataKey="value" stroke="var(--p1)" strokeWidth={2} fill="url(#pfArea)" isAnimationActive={false} activeDot={{ r: 0, strokeWidth: 0 }} />
                 </AreaChart>
               </ResponsiveContainer>
             </div>
@@ -140,7 +145,7 @@ export default function PortfolioPanel({ wallets, bal, sel }) {
                 return (
                   <div key={r.addr} className="row" style={{ gap: 10 }}>
                     <span className="mono mut2" style={{ width: 18 }}>{i + 1}</span>
-                    <span className="mono cell-clip" style={{ flex: 1 }} title={r.addr}>{short(r.addr, 10)}</span>
+                    <span className="mono cell-clip" style={{ flex: 1 }}><AddrLink addr={r.addr} label={short(r.addr, 10)} /></span>
                     <div className="bar" style={{ width: 110 }}><i style={{ width: `${Math.max(2, pct)}%` }} /></div>
                     <span className="mono" style={{ width: 88, textAlign: 'right' }}>{fmt(r.free, 2)}</span>
                   </div>

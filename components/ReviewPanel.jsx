@@ -1,6 +1,7 @@
 'use client';
 import { useMemo, useState } from 'react';
 import VirtualTable from './VirtualTable';
+import AddrLink from './AddrLink';
 import { fmt, short } from '@/lib/flop';
 
 export default function ReviewPanel({ plan, feeInfo, onBack, onApprove }) {
@@ -27,10 +28,10 @@ export default function ReviewPanel({ plan, feeInfo, onBack, onApprove }) {
   return (
     <div className="grid">
       <div className="grid g4">
-        <div className="stat"><div className="stat-k">Transactions</div><div className="stat-v">{plan.okCount.toLocaleString()}</div><div className="stat-s">{plan.badCount.toLocaleString()} skipped (error)</div></div>
-        <div className="stat"><div className="stat-k">Total amount</div><div className="stat-v">{fmt(plan.totalAmt, 2)}</div><div className="stat-s">FLOP delivered to destination</div></div>
-        <div className="stat"><div className="stat-k">Est. fee</div><div className="stat-v">{fmt(plan.totalFee, 2)}</div><div className="stat-s">{fmt(feeInfo.fee, 6)} / tx (live)</div></div>
-        <div className="stat"><div className="stat-k">Total debit</div><div className="stat-v">{fmt(totalDebit, 2)}</div><div className="stat-s">amount + fee</div></div>
+        <div className="stat" style={{ '--sc': 'var(--p1)' }}><div className="stat-k">Transactions</div><div className="stat-v">{plan.okCount.toLocaleString()}</div><div className="stat-s">{plan.badCount.toLocaleString()} skipped (error)</div></div>
+        <div className="stat" style={{ '--sc': 'var(--p5)' }}><div className="stat-k">Total amount</div><div className="stat-v">{fmt(plan.totalAmt, 2)}</div><div className="stat-s">FLOP delivered to destination</div></div>
+        <div className="stat" style={{ '--sc': 'var(--p6)' }}><div className="stat-k">Est. fee</div><div className="stat-v">{fmt(plan.totalFee, 2)}</div><div className="stat-s">{fmt(feeInfo.fee, 6)} / tx (live)</div></div>
+        <div className="stat" style={{ '--sc': 'var(--p2)' }}><div className="stat-k">Total debit</div><div className="stat-v">{fmt(totalDebit, 2)}</div><div className="stat-s">amount + fee</div></div>
       </div>
 
       {Object.keys(errCounts).length > 0 && (
@@ -69,11 +70,11 @@ export default function ReviewPanel({ plan, feeInfo, onBack, onApprove }) {
             return (
               <>
                 <span className="mono mut2">{i + 1}</span>
-                <span className="mono cell-clip" title={r.addr}>{short(r.addr, 8)}</span>
-                <span className="mono cell-clip" title={r.to}>{r.to ? short(r.to, 8) : <span className="mut2">—</span>}</span>
+                <span className="mono cell-clip"><AddrLink addr={r.addr} label={short(r.addr, 8)} /></span>
+                <span className="mono cell-clip">{r.to ? <AddrLink addr={r.to} label={short(r.to, 8)} /> : <span className="mut2">—</span>}</span>
                 <span className="mono">{fmt(r.amt, 4)}</span>
                 <span className="mono mut">{fmt(r.fee, 4)}</span>
-                <span>{r.err ? <span className="badge bad">{r.err}</span> : <span className="badge ok">sisa {fmt(post, 4)}</span>}</span>
+                <span>{r.err ? <span className="badge bad">{r.err}</span> : <span className="badge ok">left {fmt(post, 4)}</span>}</span>
               </>
             );
           }}

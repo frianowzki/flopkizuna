@@ -33,10 +33,10 @@ export default function ExecutePanel({
   return (
     <div className="grid">
       <div className="grid g4">
-        <div className="stat"><div className="stat-k">Progress</div><div className="stat-v">{runner.processed.toLocaleString()} / {runner.total.toLocaleString()}</div><div className="stat-s">{pct}%</div></div>
-        <div className="stat"><div className="stat-k">Success</div><div className="stat-v">{runner.ok.toLocaleString()}</div><div className="stat-s">{fmt(runner.sent || 0n, 2)} FLOP sent</div></div>
-        <div className="stat"><div className="stat-k">Failed</div><div className="stat-v">{runner.fail.toLocaleString()}</div><div className="stat-s">retryable</div></div>
-        <div className="stat"><div className="stat-k">Rate</div><div className="stat-v">{runner.rate ? runner.rate.toFixed(1) : '0'} /s</div><div className="stat-s">{runner.eta ? 'ETA ~' + Math.max(0, Math.ceil(runner.eta)) + 's' : '—'}</div></div>
+        <div className="stat" style={{ '--sc': 'var(--p1)' }}><div className="stat-k">Progress</div><div className="stat-v">{runner.processed.toLocaleString()} / {runner.total.toLocaleString()}</div><div className="stat-s">{pct}%</div></div>
+        <div className="stat" style={{ '--sc': 'var(--p5)' }}><div className="stat-k">Success</div><div className="stat-v">{runner.ok.toLocaleString()}</div><div className="stat-s">{fmt(runner.sent || 0n, 2)} FLOP sent</div></div>
+        <div className="stat" style={{ '--sc': 'var(--p8)' }}><div className="stat-k">Failed</div><div className="stat-v">{runner.fail.toLocaleString()}</div><div className="stat-s">retryable</div></div>
+        <div className="stat" style={{ '--sc': 'var(--p7)' }}><div className="stat-k">Rate</div><div className="stat-v">{runner.rate ? runner.rate.toFixed(1) : '0'} /s</div><div className="stat-s">{runner.eta ? 'ETA ~' + Math.max(0, Math.ceil(runner.eta)) + 's' : '—'}</div></div>
       </div>
 
       <div className="card">

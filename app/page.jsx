@@ -445,11 +445,6 @@ function Desk() {
       </main>
 
       <footer className="footer">
-        <span>wallets {wallets.length.toLocaleString()}</span>
-        <span>selected {sel.size.toLocaleString()}</span>
-        <span>done {doneCount.toLocaleString()}</span>
-        <span>fee {fmt(BigInt(feeInfo.fee || '0'), 6)} FLOP</span>
-        <span className="spacer" />
         <span className="mut2">100% client-side · keys never leave this tab</span>
       </footer>
     </div>

@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { X, Search, RefreshCw, Minimize2 } from 'lucide-react';
 import { compareFiles, dupToCsv, dupToJson, compressToJson } from '@/lib/compare';
 import { downloadText, short } from '@/lib/flop';
+import AddrLink from './AddrLink';
 
 const PAGE = 250;
 
@@ -131,10 +132,10 @@ export default function ComparePanel() {
       {res && (
         <>
           <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(196px, 1fr))' }}>
-            <div className="stat"><div className="stat-k">Files</div><div className="stat-v">{res.files.length}</div><div className="stat-s">{res.files.map((f) => f.entries.toLocaleString()).join(' · ')} entries</div></div>
-            <div className="stat"><div className="stat-k">Total entries</div><div className="stat-v">{res.totalEntries.toLocaleString()}</div><div className="stat-s">rows across all files</div></div>
-            <div className="stat"><div className="stat-k">Unique addresses</div><div className="stat-v">{res.totalUnique.toLocaleString()}</div><div className="stat-s">deduplicated</div></div>
-            <div className="stat"><div className="stat-k">Shared addresses</div><div className="stat-v" style={{ color: res.dupAddrs ? 'var(--warn)' : 'var(--ok)' }}>{res.dupAddrs.toLocaleString()}</div><div className="stat-s">{res.dupEntries.toLocaleString()} extra duplicate rows</div></div>
+            <div className="stat" style={{ '--sc': 'var(--p1)' }}><div className="stat-k">Files</div><div className="stat-v">{res.files.length}</div><div className="stat-s">{res.files.map((f) => f.entries.toLocaleString()).join(' · ')} entries</div></div>
+            <div className="stat" style={{ '--sc': 'var(--p7)' }}><div className="stat-k">Total entries</div><div className="stat-v">{res.totalEntries.toLocaleString()}</div><div className="stat-s">rows across all files</div></div>
+            <div className="stat" style={{ '--sc': 'var(--p5)' }}><div className="stat-k">Unique addresses</div><div className="stat-v">{res.totalUnique.toLocaleString()}</div><div className="stat-s">deduplicated</div></div>
+            <div className="stat" style={{ '--sc': 'var(--p4)' }}><div className="stat-k">Shared addresses</div><div className="stat-v" style={{ color: res.dupAddrs ? 'var(--warn)' : 'var(--ok)' }}>{res.dupAddrs.toLocaleString()}</div><div className="stat-s">{res.dupEntries.toLocaleString()} extra duplicate rows</div></div>
           </div>
 
           <div className="card">
@@ -233,7 +234,7 @@ export default function ComparePanel() {
                     {rows.slice(0, limit).map((d, i) => (
                       <div key={d.addr} className="tbl-row" style={{ '--cols': '40px 1.6fr 1.2fr 0.5fr' }}>
                         <span className="mono mut2">{i + 1}</span>
-                        <span className="mono cell-clip" title={d.addr}>{d.addr}</span>
+                        <AddrLink addr={d.addr} className="mono cell-clip" style={{ display: 'block' }} />
                         <span className="row tight" style={{ flexWrap: 'nowrap', overflow: 'hidden' }}>
                           {d.files.map((fi) => (
                             <span key={fi} className="badge warn" title={res.files[fi].name}>

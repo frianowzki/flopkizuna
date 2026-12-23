@@ -1,7 +1,7 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import VirtualTable from './VirtualTable';
-import { generateWallets, downloadText, short, toPlanck } from '@/lib/flop';
+import { generateWallets, downloadText, short, isValidAddress } from '@/lib/flop';
 
 const SPLIT_DESC = {
   rr: 'Round-robin — wallets are dealt in order: wallet #1 → address 1, wallet #2 → address 2, … wrapping back to address 1. Same number of wallets per address, and the order matches your list.',
@@ -18,6 +18,31 @@ export default function PlanPanel({ cfg, setCfg, selCount, selectedWallets, onRe
   const [kSess, setKSess] = useState('5');
 
   const destsText = (cfg.destinations || []).join('\n');
+  const [badDests, setBadDests] = useState([]);
+
+  function collectDests() {
+    if (cfg.mode === 'one') return (cfg.destinations || []).map(d => String(d || '').trim()).filter(Boolean).slice(0, 1);
+    if (cfg.mode === 'split') return (cfg.destinations || []).map(d => String(d || '').trim()).filter(Boolean);
+    if (cfg.mode === 'sessions') return (cfg.sessions || []).map(s => String(s.dest || '').trim()).filter(Boolean);
+    if (cfg.mode === 'manual') return Object.values(cfg.manual || {}).map(m => String((m && m.to) || '').trim()).filter(Boolean);
+    return [];
+  }
+  const destsAll = collectDests();
+  const destsCheck = destsAll.slice(0, 300);
+  const destKey = cfg.mode + '|' + destsCheck.join(',');
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const bad = [];
+      for (const d of destsCheck) {
+        if (!(await isValidAddress(d))) bad.push(d);
+      }
+      if (alive) setBadDests(bad);
+    })();
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [destKey]);
+  const hasDest = destsAll.length > 0;
 
   function parseDests(text) {
     return text.split(/\s+/).map(s => s.trim()).filter(Boolean);
@@ -123,9 +148,12 @@ export default function PlanPanel({ cfg, setCfg, selCount, selectedWallets, onRe
         </div>
 
         {cfg.mode === 'one' && (
-          <div className="field">
-            <div className="label">Destination address</div>
-            <input className="input mono" placeholder="5..." value={(cfg.destinations || [''])[0]} onChange={(e) => upd({ destinations: [e.target.value.trim()] })} />
+          <div className="stack">
+            <div className="field">
+              <div className="label">Destination address</div>
+              <input className="input mono" placeholder="5..." value={(cfg.destinations || [''])[0]} onChange={(e) => upd({ destinations: [e.target.value.trim()] })} />
+            </div>
+            <div className="note"><b>One destination:</b> every selected wallet sends its amount to this single address. One transfer per wallet, all signed and submitted from the browser.</div>
           </div>
         )}
 
@@ -171,7 +199,7 @@ export default function PlanPanel({ cfg, setCfg, selCount, selectedWallets, onRe
                     <input className="input" value={s.label || ''} onChange={(e) => updSession(i, { label: e.target.value })} />
                   </div>
                   <div className="field" style={{ flex: 1, minWidth: 220 }}>
-                    <div className="label">Destination</div>
+                    <div className="label">Destination for this session</div>
                     <input className="input mono" placeholder="5..." value={s.dest || ''} onChange={(e) => updSession(i, { dest: e.target.value.trim() })} />
                   </div>
                   <div className="field" style={{ width: 96 }}>
@@ -223,6 +251,7 @@ export default function PlanPanel({ cfg, setCfg, selCount, selectedWallets, onRe
               <textarea className="area" placeholder={'5WalletA...,5DestA...,1.5\n5WalletB...,5DestB...,all'} value={csv} onChange={(e) => setCsv(e.target.value)} />
               <div className="row"><button className="btn btn-sm" onClick={applyCsv}>Apply CSV</button><span className="mut" style={{ fontSize: 12 }}>empty amount = use the amount rule below</span></div>
             </div>
+            <div className="note"><b>Manual mapping:</b> each selected wallet gets its own destination (and optional amount). Rows with an empty destination are skipped in Review instead of being sent anywhere.</div>
             <VirtualTable
               cols="1.3fr 1.3fr 110px"
               head={['wallet', 'destination', 'amount (FLOP)']}
@@ -246,7 +275,7 @@ export default function PlanPanel({ cfg, setCfg, selCount, selectedWallets, onRe
       </div>
 
       <div className="card">
-        <div className="card-title">Amount rule <span className="tag">per wallet</span></div>
+        <div className="card-title">03 / Amount per wallet <span className="tag">applies to every selected wallet</span></div>
         <div className="row">
           <div className="seg">
             {[['all', 'All (drain)'], ['p25', '25%'], ['p50', '50%'], ['p75', '75%'], ['pct', 'Custom %'], ['fixed', 'Fixed']].map(([k, l]) => (
@@ -267,12 +296,12 @@ export default function PlanPanel({ cfg, setCfg, selCount, selectedWallets, onRe
           )}
         </div>
         <div className="note" style={{ marginTop: 12 }}>
-          <b>All (drain)</b> = free − fee − ED − buffer 0.0002. Percent is computed from free then capped to drain. Fee & ED are queried live when entering Review.
+          <b>All (drain)</b> = free − fee − ED − buffer 0.0002 (leaves the wallet at exactly the existential deposit). <b>Percent</b> is computed from the live free balance, then capped to drain so a wallet can never go below ED. <b>Fixed</b> sends exactly this amount per wallet when the balance covers amount + fee + ED. Fee &amp; ED are read live from the chain when entering Review, and every transfer is simulated/submitted on-chain with the same numbers shown here.
         </div>
       </div>
 
       <div className="card">
-        <div className="card-title">Generate receiving wallets <span className="tag">ed25519 · random seed</span></div>
+        <div className="card-title">04 / Generate receiving wallets <span className="tag">optional · ed25519 · random seed</span></div>
         <div className="row">
           <input className="input" style={{ width: 120 }} placeholder="How many?" title="How many new wallets to generate" value={genCount} onChange={(e) => setGenCount(e.target.value)} />
           <button className="btn btn-primary" disabled={genBusy} onClick={doGenerate}>{genBusy ? 'Generating…' : 'Generate'}</button>
@@ -301,11 +330,15 @@ export default function PlanPanel({ cfg, setCfg, selCount, selectedWallets, onRe
       </div>
 
       <div className="row">
+        <span className="label">05 / Build plan</span>
+        {!hasDest && <span className="badge warn">Set at least one destination</span>}
+        {badDests.length > 0 && <span className="badge bad">{badDests.length} invalid destination{badDests.length > 1 ? 's' : ''} · {short(badDests[0], 10)}</span>}
+        {hasDest && badDests.length === 0 && <span className="badge ok">destinations valid</span>}
         <div className="spacer" />
         <span className="mut" style={{ fontSize: 12 }}>
           {connected ? 'Next = fee is queried live from the chain, then opens the review page' : 'Connect to RPC first'}
         </span>
-        <button className="btn btn-primary" disabled={!selCount || reviewing || !connected} onClick={onReview}>
+        <button className="btn btn-primary" disabled={!selCount || reviewing || !connected || !hasDest || badDests.length > 0} onClick={onReview}>
           {reviewing ? 'Building plan…' : 'Review plan →'}
         </button>
       </div>
