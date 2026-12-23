@@ -92,7 +92,7 @@ export default function PortfolioPanel({ wallets, bal, sel }) {
         <MagicCard className="stat relative overflow-hidden">
           <div className="stat-k">Funded wallets</div>
           <div className="stat-v"><NumberTicker value={stats.funded} /></div>
-          <div className="stat-s">{stats.rows.length.toLocaleString()} with zero-or-more · {Math.round((stats.funded / Math.max(1, stats.rows.length)) * 100)}% funded</div>
+          <div className="stat-s">{Math.round((stats.funded / Math.max(1, stats.rows.length)) * 100)}% of loaded wallets funded</div>
         </MagicCard>
         <MagicCard className="stat relative overflow-hidden">
           <div className="stat-k">Selected share</div>
@@ -134,6 +134,13 @@ export default function PortfolioPanel({ wallets, bal, sel }) {
                   <Tooltip formatter={(v) => `${Number(v).toLocaleString(undefined, { maximumFractionDigits: 2 })} FLOP`} contentStyle={{ background: 'var(--panel)', border: '1px solid var(--line2)', borderRadius: 10, fontSize: 12 }} />
                 </PieChart>
               </ResponsiveContainer>
+            </div>
+            <div className="row tight" style={{ marginTop: 8 }}>
+              {pie.slice(0, 6).map((p, i) => (
+                <span key={p.name} className="badge" style={{ borderColor: PALETTE[i % PALETTE.length], color: PALETTE[i % PALETTE.length] }}>
+                  {p.name} · {(totalNum > 0 ? (p.value / totalNum) * 100 : 0).toFixed(1)}%
+                </span>
+              ))}
             </div>
           </MagicCard>
 
