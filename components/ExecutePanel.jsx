@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import VirtualTable from './VirtualTable';
 import { fmt, short, downloadText } from '@/lib/flop';
+import { ShimmerButton } from './ui/shimmer-button';
 
 export default function ExecutePanel({
   plan, runner, logs, doneMap, onStart, onPause, onResume, onStop, onRetry, onReset,
@@ -34,7 +35,7 @@ export default function ExecutePanel({
     <div className="grid">
       <div className="grid g4">
         <div className="stat"><div className="stat-k">Progress</div><div className="stat-v">{runner.processed.toLocaleString()} / {runner.total.toLocaleString()}</div><div className="stat-s">{pct}%</div></div>
-        <div className="stat"><div className="stat-k">Success</div><div className="stat-v">{runner.ok.toLocaleString()}</div><div className="stat-s">{fmt(runner.sent || 0n, 2)} FLOP terkirim</div></div>
+        <div className="stat"><div className="stat-k">Success</div><div className="stat-v">{runner.ok.toLocaleString()}</div><div className="stat-s">{fmt(runner.sent || 0n, 2)} FLOP sent</div></div>
         <div className="stat"><div className="stat-k">Failed</div><div className="stat-v">{runner.fail.toLocaleString()}</div><div className="stat-s">retryable</div></div>
         <div className="stat"><div className="stat-k">Rate</div><div className="stat-v">{runner.rate ? runner.rate.toFixed(1) : '0'} /s</div><div className="stat-s">{runner.eta ? 'ETA ~' + Math.max(0, Math.ceil(runner.eta)) + 's' : '—'}</div></div>
       </div>
@@ -60,10 +61,10 @@ export default function ExecutePanel({
           )}
           <div className="spacer" />
           {runner.status !== 'running' && (
-            <button className="btn btn-primary" disabled={!totalRows && runner.status !== 'paused'}
+            <ShimmerButton disabled={!totalRows && runner.status !== 'paused'}
               onClick={() => onStart({ conc, session: sess === 'all' ? null : Number(sess), onlyFailed: runner.status === 'paused' })}>
               {runner.status === 'paused' ? '▸ Resume' : '▸ Start / run'}
-            </button>
+            </ShimmerButton>
           )}
           {runner.status === 'running' && (
             <>

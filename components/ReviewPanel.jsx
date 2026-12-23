@@ -2,6 +2,9 @@
 import { useMemo, useState } from 'react';
 import VirtualTable from './VirtualTable';
 import { fmt, short } from '@/lib/flop';
+import { ShimmerButton } from './ui/shimmer-button';
+import { MagicCard } from './ui/magic-card';
+import { BorderBeam } from './ui/border-beam';
 
 export default function ReviewPanel({ plan, feeInfo, onBack, onApprove }) {
   const [confirm, setConfirm] = useState(false);
@@ -27,10 +30,10 @@ export default function ReviewPanel({ plan, feeInfo, onBack, onApprove }) {
   return (
     <div className="grid">
       <div className="grid g4">
-        <div className="stat"><div className="stat-k">Transactions</div><div className="stat-v">{plan.okCount.toLocaleString()}</div><div className="stat-s">{plan.badCount.toLocaleString()} skipped (error)</div></div>
-        <div className="stat"><div className="stat-k">Total amount</div><div className="stat-v">{fmt(plan.totalAmt, 2)}</div><div className="stat-s">FLOP delivered to destination</div></div>
-        <div className="stat"><div className="stat-k">Est. fee</div><div className="stat-v">{fmt(plan.totalFee, 2)}</div><div className="stat-s">{fmt(feeInfo.fee, 6)} / tx (live)</div></div>
-        <div className="stat"><div className="stat-k">Total debit</div><div className="stat-v">{fmt(totalDebit, 2)}</div><div className="stat-s">amount + fee</div></div>
+        <MagicCard className="stat relative overflow-hidden"><BorderBeam duration={10} /><div className="stat-k">Transactions</div><div className="stat-v">{plan.okCount.toLocaleString()}</div><div className="stat-s">{plan.badCount.toLocaleString()} skipped (error)</div></MagicCard>
+        <MagicCard className="stat relative overflow-hidden"><div className="stat-k">Total amount</div><div className="stat-v">{fmt(plan.totalAmt, 2)}</div><div className="stat-s">FLOP delivered to destination</div></MagicCard>
+        <MagicCard className="stat relative overflow-hidden"><div className="stat-k">Est. fee</div><div className="stat-v">{fmt(plan.totalFee, 2)}</div><div className="stat-s">{fmt(feeInfo.fee, 6)} / tx (live)</div></MagicCard>
+        <MagicCard className="stat relative overflow-hidden"><div className="stat-k">Total debit</div><div className="stat-v">{fmt(totalDebit, 2)}</div><div className="stat-s">amount + fee</div></MagicCard>
       </div>
 
       {Object.keys(errCounts).length > 0 && (
@@ -90,7 +93,7 @@ export default function ReviewPanel({ plan, feeInfo, onBack, onApprove }) {
           <div className="row">
             <button className="btn" onClick={onBack}>← Back to plan</button>
             <div className="spacer" />
-            <button className="btn btn-primary" disabled={!confirm || plan.okCount === 0} onClick={onApprove}>Approve & buka Execute →</button>
+            <ShimmerButton disabled={!confirm || plan.okCount === 0} onClick={onApprove}>Approve & open Execute →</ShimmerButton>
           </div>
         </div>
       </div>

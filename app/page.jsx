@@ -1,33 +1,40 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import './globals.css';
+import { Upload, SlidersHorizontal, ShieldCheck, Rocket, ChartPie, Sun, Moon, Eraser } from 'lucide-react';
 import ImportPanel from '@/components/ImportPanel';
 import PlanPanel from '@/components/PlanPanel';
 import ReviewPanel from '@/components/ReviewPanel';
 import ExecutePanel from '@/components/ExecutePanel';
+import PortfolioPanel from '@/components/PortfolioPanel';
+import PasswordGate from '@/components/PasswordGate';
+import { BackgroundBeams } from '@/components/ui/background-beams';
+import { Spotlight } from '@/components/ui/spotlight';
+import { AnimatedTabs } from '@/components/ui/animated-tabs';
+import { BlurFade } from '@/components/ui/blur-fade';
+import { Confetti } from '@/components/ui/confetti';
 import * as chain from '@/lib/chain';
 import { parseWalletJson, downloadText, isValidAddress, fmt } from '@/lib/flop';
 import { buildPlan } from '@/lib/plan';
 import { kvGet, kvSet, kvDel } from '@/lib/store';
 
-const DEFAULT_RPC = 'wss://testnet.flop.network';
+const RPC = 'wss://testnet.flop.network';
 const BUF = 200000000000000n; // 0.0002 FLOP headroom
 
 const EMPTY_CFG = {
-  mode: 'one',
-  amountMode: 'all',
-  pct: 50,
-  fixed: '1',
-  destinations: [''],
-  splitAssign: 'rr',
-  sessions: [],
-  manual: {},
+  mode: 'one', amountMode: 'all', pct: 50, fixed: '1',
+  destinations: [''], splitAssign: 'rr', sessions: [], manual: {},
 };
 
 export default function Page() {
+  const [unlocked, setUnlocked] = useState(false);
+  if (!unlocked) return <PasswordGate onUnlock={() => setUnlocked(true)} />;
+  return <Desk />;
+}
+
+function Desk() {
   const [theme, setTheme] = useState('dark');
-  const [step, setStep] = useState(1);
-  const [rpc, setRpc] = useState(DEFAULT_RPC);
+  const [step, setStep] = useState('import');
   const [conn, setConn] = useState({ status: 'idle', block: 0, err: '' });
   const [wallets, setWallets] = useState([]);
   const [errors, setErrors] = useState([]);
@@ -41,6 +48,7 @@ export default function Page() {
   const [logs, setLogs] = useState([]);
   const [doneCount, setDoneCount] = useState(0);
   const [toast, setToast] = useState('');
+  const [confetti, setConfetti] = useState(false);
   const [runner, setRunner] = useState({
     status: 'idle', conc: 8, total: 0, processed: 0, ok: 0, fail: 0,
     sent: 0n, rate: 0, eta: 0, msg: '',
@@ -52,10 +60,7 @@ export default function Page() {
   const flags = useRef({ stop: false, pause: false });
   const persistAt = useRef(0);
 
-  // ── theme ─────────────────────────────
-  useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
-  }, [theme]);
+  useEffect(() => { document.documentElement.setAttribute('data-theme', theme); }, [theme]);
 
   // ── persistence of finished txs ───────
   useEffect(() => {
@@ -73,24 +78,50 @@ export default function Page() {
     })();
   }, []);
 
-  // ── connect on mount ──────────────────
-  const doConnect = useCallback(async (url) => {
-    setConn({ status: 'connecting', block: 0, err: '' });
+  // ── auto connect (no manual RPC controls) ─
+  const doConnect = useCallback(async () => {
+    setConn((c) => (c.status === 'on' ? c : { status: 'connecting', block: c.block, err: '' }));
     try {
-      const api = await chain.connect(url, (b) => setConn(c => (c.status === 'on' ? { ...c, block: b } : c)));
+      const api = await chain.connect(RPC, (b) => setConn((c) => ({ ...c, status: 'on', block: b, err: '' })));
       const h = await api.rpc.chain.getHeader();
-      const block = h.number.toNumber();
-      setConn({ status: 'on', block, err: '' });
+      setConn({ status: 'on', block: h.number.toNumber(), err: '' });
       return true;
     } catch (e) {
-      setConn({ status: 'err', block: 0, err: String(e.message || e).slice(0, 120) });
+      setConn((c) => ({ status: 'err', block: c.block, err: String(e.message || e).slice(0, 120) }));
       return false;
     }
   }, []);
 
-  useEffect(() => { doConnect(DEFAULT_RPC); }, [doConnect]);
+  useEffect(() => {
+    let alive = true;
+    const boot = async () => {
+      const ok = await doConnect();
+      if (!ok && alive) setTimeout(boot, 5000);
+    };
+    boot();
+    return () => { alive = false; };
+  }, [doConnect]);
 
-  const flash = (m) => { setToast(m); setTimeout(() => setToast(t => (t === m ? '' : t)), 4500); };
+  const flash = (m) => { setToast(m); setTimeout(() => setToast((t) => (t === m ? '' : t)), 4500); };
+
+  // ── balances ──────────────────────────
+  const loadBal = useCallback(async (list) => {
+    if (!list.length) return;
+    if (conn.status !== 'on') { const ok = await doConnect(); if (!ok) { flash('RPC not connected — retrying…'); return; } }
+    setBalInfo({ on: true, done: 0, total: list.length });
+    try {
+      const addrs = list.map((w) => w.addr);
+      const res = await chain.fetchAccounts(addrs, (d, t) => {
+        if (d === t || d % 2000 === 0) setBalInfo({ on: true, done: d, total: t });
+      });
+      setBal(res);
+      setBalInfo({ on: false, done: addrs.length, total: addrs.length });
+      flash(`Balances loaded for ${addrs.length.toLocaleString()} wallets`);
+    } catch (e) {
+      setBalInfo({ on: false, done: 0, total: 0 });
+      flash('Failed to load balances: ' + String(e.message || e).slice(0, 80));
+    }
+  }, [conn.status, doConnect]);
 
   // ── import ────────────────────────────
   async function onFiles(fileList) {
@@ -102,78 +133,57 @@ export default function Page() {
         const res = await parseWalletJson(text, f.name);
         incoming.push(...res.items);
         errs.push(...res.errors);
-      } catch (e) {
+      } catch {
         errs.push(`${f.name}: failed to read`);
       }
     }
     if (!incoming.length) { setErrors(errs); flash('No valid wallets found in that file'); return; }
-    setWallets(prev => {
-      const map = new Map(prev.map(w => [w.addr, w]));
-      for (const w of incoming) {
-        const old = map.get(w.addr);
-        if (!old) map.set(w.addr, w);
-        else if (!old.hasSeed && w.hasSeed) map.set(w.addr, { ...old, ...w });
-      }
-      const merged = Array.from(map.values()).map((w, i) => ({ ...w, idx: i }));
-      return merged;
-    });
+    const map = new Map(wallets.map((w) => [w.addr, w]));
+    for (const w of incoming) {
+      const old = map.get(w.addr);
+      if (!old) map.set(w.addr, w);
+      else if (!old.hasSeed && w.hasSeed) map.set(w.addr, { ...old, ...w });
+    }
+    const merged = Array.from(map.values()).map((w, i) => ({ ...w, idx: i }));
+    setWallets(merged);
     setErrors(errs.slice(0, 12));
     flash(`${incoming.length.toLocaleString()} entries parsed from ${fileList.length} file(s)`);
+    await loadBal(merged);
   }
 
   function onClear() {
-    setWallets([]); setSel(new Set()); setBal({}); setErrors([]); setPlanRes(null); setStep(1);
+    setWallets([]); setSel(new Set()); setBal({}); setErrors([]); setPlanRes(null); setStep('import');
   }
 
   function onExportWallets() {
-    const out = wallets.map(w => ({
+    const out = wallets.map((w) => ({
       index: (w.idx ?? 0) + 1,
       flop_ss58_address: w.addr,
       ...(w.seed ? { ed25519_seed_hex: w.seed } : {}),
       ...(w.mnemonic ? { mnemonic: w.mnemonic } : {}),
     }));
-    downloadText(`flopkizuna-wallets-${out.length}.json`, JSON.stringify(out, null, 1));
-  }
-
-  // ── balances ──────────────────────────
-  async function onLoadBal() {
-    if (!wallets.length) return;
-    if (conn.status !== 'on') { const ok = await doConnect(rpc); if (!ok) { flash('RPC not connected'); return; } }
-    setBalInfo({ on: true, done: 0, total: wallets.length });
-    try {
-      const addrs = wallets.map(w => w.addr);
-      const res = await chain.fetchAccounts(addrs, (d, t) => {
-        if (d === t || d % 2000 === 0) setBalInfo({ on: true, done: d, total: t });
-      });
-      setBal(res);
-      setBalInfo({ on: false, done: addrs.length, total: addrs.length });
-      flash(`Balances loaded for ${addrs.length.toLocaleString()} wallets`);
-    } catch (e) {
-      setBalInfo({ on: false, done: 0, total: 0 });
-      flash('Failed to load balances: ' + String(e.message || e).slice(0, 80));
-    }
+    downloadText(`flop-wallets-${out.length}.json`, JSON.stringify(out, null, 1));
   }
 
   // ── build plan / review ───────────────
   async function goReview() {
     if (!sel.size) { flash('No wallets selected'); return; }
-    if (conn.status !== 'on') { const ok = await doConnect(rpc); if (!ok) { flash('RPC not connected'); return; } }
+    if (conn.status !== 'on') { const ok = await doConnect(); if (!ok) { flash('RPC not connected'); return; } }
     setReviewing(true);
     try {
       const { ed } = await chain.getConstants();
-      const sampleAddr = wallets.find(w => sel.has(w.addr) && bal[w.addr] && BigInt(bal[w.addr].free || '0') > 0n)?.addr || Array.from(sel)[0];
+      const sampleAddr = wallets.find((w) => sel.has(w.addr) && bal[w.addr] && BigInt(bal[w.addr].free || '0') > 0n)?.addr || Array.from(sel)[0];
       let destSample = '';
       if (cfg.mode === 'one' || cfg.mode === 'split') destSample = (cfg.destinations || []).find(Boolean) || '';
-      else if (cfg.mode === 'sessions') destSample = (cfg.sessions || []).map(s => String(s.dest || '').trim()).find(Boolean) || '';
-      else if (cfg.mode === 'manual') destSample = Object.values(cfg.manual || {}).map(m => String(m.to || '').trim()).find(Boolean) || '';
+      else if (cfg.mode === 'sessions') destSample = (cfg.sessions || []).map((s) => String(s.dest || '').trim()).find(Boolean) || '';
+      else if (cfg.mode === 'manual') destSample = Object.values(cfg.manual || {}).map((m) => String(m.to || '').trim()).find(Boolean) || '';
       if (!destSample) { flash('Set a destination address in the Plan step first'); setReviewing(false); return; }
       let fee = 0n;
       try { fee = await chain.estimateFee(sampleAddr, destSample, 10n ** 18n); } catch { /* fallback */ }
       if (!fee || fee <= 0n) fee = 220632000000000000n;
 
       const plan = buildPlan({ wallets, selected: sel, bal, cfg, fee, ed, buf: BUF });
-      // validate destinations (async ss58 check)
-      const dests = Array.from(new Set(plan.rows.map(r => r.to).filter(Boolean)));
+      const dests = Array.from(new Set(plan.rows.map((r) => r.to).filter(Boolean)));
       const bad = new Set();
       for (const d of dests) {
         if (!(await isValidAddress(d))) bad.add(d);
@@ -190,7 +200,7 @@ export default function Page() {
       plan.cfg = cfg;
       setFeeInfo({ fee: fee.toString(), ed: ed.toString(), buf: BUF.toString() });
       setPlanRes(plan);
-      setStep(3);
+      setStep('review');
     } catch (e) {
       flash('Failed to build plan: ' + String(e.message || e).slice(0, 90));
     } finally {
@@ -202,7 +212,7 @@ export default function Page() {
   const publish = (c, t0, total) => {
     const el = (Date.now() - t0) / 1000;
     const rate = el > 0 ? c.processed / el : 0;
-    setRunner(r => ({
+    setRunner((r) => ({
       ...r, processed: c.processed, ok: c.ok, fail: c.fail, sent: c.sent,
       rate, eta: rate > 0 ? (total - c.processed) / rate : 0,
     }));
@@ -211,23 +221,24 @@ export default function Page() {
   async function runAll({ conc, session, onlyFailed }) {
     if (!planRes) return;
     if (runner.status === 'running') return;
-    const rows = planRes.rows.filter(r => !r.err && (session === null || r.session === session));
+    const rows = planRes.rows.filter((r) => !r.err && (session === null || r.session === session));
     let todo;
-    if (onlyFailed) todo = rows.filter(r => failedRef.current.has(r.addr));
-    else todo = rows.filter(r => !doneRef.current[r.addr]);
+    if (onlyFailed) todo = rows.filter((r) => failedRef.current.has(r.addr));
+    else todo = rows.filter((r) => !doneRef.current[r.addr]);
     if (!todo.length) { flash('Nothing to send'); return; }
 
     flags.current.stop = false;
     flags.current.pause = false;
     const c = { processed: 0, ok: 0, fail: 0, sent: 0n };
     const t0 = Date.now();
-    setRunner(r => ({ ...r, status: 'running', conc, total: todo.length, processed: 0, ok: 0, fail: 0, sent: 0n, rate: 0, eta: 0, msg: '' }));
+    setRunner((r) => ({ ...r, status: 'running', conc, total: todo.length, processed: 0, ok: 0, fail: 0, sent: 0n, rate: 0, eta: 0, msg: '' }));
 
     let idx = 0;
     let lastPub = 0;
-    const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
     async function worker() {
+      // eslint-disable-next-line no-constant-condition
       while (true) {
         if (flags.current.stop || flags.current.pause) return;
         const my = idx++;
@@ -284,12 +295,16 @@ export default function Page() {
     setDoneCount(Object.keys(doneRef.current).length);
     kvSet('done_v1', doneRef.current);
     kvSet('log_v1', logRef.current.slice(-20000));
-    setRunner(r => ({
+    setRunner((r) => ({
       ...r,
       status: pausedNow ? 'paused' : 'done',
       processed: c.processed, ok: c.ok, fail: c.fail, sent: c.sent,
       msg: pausedNow ? 'Paused — click Resume to continue.' : `Done: ${c.ok} succeeded, ${c.fail} failed.`,
     }));
+    if (!pausedNow && !flags.current.stop && c.ok > 0 && c.fail === 0) {
+      setConfetti(true);
+      setTimeout(() => setConfetti(false), 3200);
+    }
   }
 
   function onPause() { flags.current.pause = true; }
@@ -301,105 +316,89 @@ export default function Page() {
     logRef.current = [];
     setLogs([]); setDoneCount(0);
     await kvDel('done_v1'); await kvDel('log_v1');
-    setRunner(r => ({ ...r, status: 'idle', processed: 0, ok: 0, fail: 0, sent: 0n, total: 0, rate: 0, eta: 0, msg: '' }));
+    setRunner((r) => ({ ...r, status: 'idle', processed: 0, ok: 0, fail: 0, sent: 0n, total: 0, rate: 0, eta: 0, msg: '' }));
   }
 
   function wipeKeys() {
-    setWallets([]); setSel(new Set()); setBal({}); setPlanRes(null); setStep(1);
+    setWallets([]); setSel(new Set()); setBal({}); setPlanRes(null); setStep('import');
     logRef.current = []; setLogs([]);
     flash('All keys wiped from this tab memory');
   }
 
-  const selectedWallets = useMemo(() => wallets.filter(w => sel.has(w.addr)), [wallets, sel]);
+  const selectedWallets = useMemo(() => wallets.filter((w) => sel.has(w.addr)), [wallets, sel]);
+  const totalFree = useMemo(() => {
+    let t = 0n;
+    for (const w of wallets) { const b = bal[w.addr]; if (b) t += BigInt(b.free || '0'); }
+    return t;
+  }, [wallets, bal]);
 
-  const steps = [
-    [1, 'Import'],
-    [2, 'Plan'],
-    [3, 'Review'],
-    [4, 'Execute'],
+  const tabs = [
+    { value: 'import', label: 'Import', icon: <Upload size={13} /> },
+    { value: 'plan', label: 'Plan', icon: <SlidersHorizontal size={13} />, disabled: !wallets.length },
+    { value: 'review', label: 'Review', icon: <ShieldCheck size={13} />, disabled: !planRes },
+    { value: 'execute', label: 'Execute', icon: <Rocket size={13} />, disabled: !planRes },
+    { value: 'portfolio', label: 'Portfolio', icon: <ChartPie size={13} /> },
   ];
 
   return (
-    <div className="app">
-      <div className="topbar">
-        <div className="brand">
-          <span className="brand-mark">FLOPKIZUNA</span>
-          <span className="brand-sub">Bulk Transfer Desk</span>
-        </div>
+    <div className="app relative overflow-x-clip">
+      <Spotlight />
+      <BackgroundBeams className="fixed left-0 top-0 h-[70vh] w-full opacity-40" />
+      {confetti && <Confetti />}
+
+      <header className="topbar relative z-20">
+        <AnimatedTabs tabs={tabs} value={step} onChange={setStep} />
         <div className="topbar-mid">
-          <span className="net-pill" title={conn.err || rpc}>
+          {toast && <span className="badge info hidden sm:inline-flex">{toast}</span>}
+          <span className="net-pill" title={conn.err || RPC}>
             <span className={`dot ${conn.status === 'on' ? 'on' : conn.status === 'err' ? 'err' : ''}`} />
-            {conn.status === 'on' ? `${rpc.replace('wss://', '')} · #${conn.block.toLocaleString()}` : conn.status === 'connecting' ? 'connecting…' : conn.status === 'err' ? 'RPC error' : 'offline'}
+            {conn.status === 'on' ? `${RPC.replace('wss://', '')} · #${conn.block.toLocaleString()}` : conn.status === 'connecting' ? 'connecting…' : conn.status === 'err' ? 'reconnecting…' : 'offline'}
           </span>
-          <button className="icon-btn" title="Toggle theme" onClick={() => setTheme(t => (t === 'dark' ? 'light' : 'dark'))}>
-            {theme === 'dark' ? '☾' : '☀'}
+          <button className="icon-btn" title="Toggle theme" onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}>
+            {theme === 'dark' ? <Moon size={15} /> : <Sun size={15} />}
           </button>
-          <button className="icon-btn" title="Wipe keys" onClick={wipeKeys}>⌫</button>
+          <button className="icon-btn" title="Wipe keys" onClick={wipeKeys}><Eraser size={15} /></button>
         </div>
-      </div>
+      </header>
 
-      <div className="rail">
-        {steps.map(([n, label]) => (
-          <button key={n} className={`rail-step ${step === n ? 'active' : ''}`}
-            disabled={(n === 2 && !wallets.length) || (n >= 3 && !planRes)}
-            onClick={() => setStep(n)}>
-            <span className="rail-num">0{n}</span>
-            <span className="rail-label">{label}</span>
-          </button>
-        ))}
-        <div className="spacer" />
-        {toast && <span className="badge info" style={{ alignSelf: 'center' }}>{toast}</span>}
-      </div>
+      <main className="main relative z-10">
+        <BlurFade key={step}>
+          {step === 'import' && (
+            <ImportPanel
+              wallets={wallets} bal={bal} balInfo={balInfo} sel={sel} setSel={setSel}
+              errors={errors} onFiles={onFiles} onLoadBal={() => loadBal(wallets)}
+              onExportWallets={onExportWallets} onClear={onClear} doneLoad={doneRef.current}
+              totalFree={totalFree}
+            />
+          )}
+          {step === 'plan' && (
+            <PlanPanel
+              cfg={cfg} setCfg={setCfg} selCount={sel.size} selectedWallets={selectedWallets}
+              onReview={goReview} reviewing={reviewing} connected={conn.status === 'on'}
+            />
+          )}
+          {step === 'review' && (
+            <ReviewPanel plan={planRes} feeInfo={feeInfo} onBack={() => setStep('plan')} onApprove={() => setStep('execute')} />
+          )}
+          {step === 'execute' && (
+            <ExecutePanel
+              plan={planRes} runner={runner} logs={logs} doneMap={doneRef.current}
+              onStart={runAll} onPause={onPause} onResume={() => runAll({ conc: runner.conc, session: null, onlyFailed: true })}
+              onStop={onStop} onRetry={onRetry} onReset={onReset}
+            />
+          )}
+          {step === 'portfolio' && <PortfolioPanel wallets={wallets} bal={bal} sel={sel} />}
+        </BlurFade>
+      </main>
 
-      <div className="main">
-        {step === 1 && (
-          <ImportPanel
-            wallets={wallets} bal={bal} balInfo={balInfo} sel={sel} setSel={setSel}
-            errors={errors} onFiles={onFiles} onLoadBal={onLoadBal}
-            onExportWallets={onExportWallets} onClear={onClear} doneLoad={doneRef.current}
-          />
-        )}
-        {step === 2 && (
-          <PlanPanel
-            cfg={cfg} setCfg={setCfg} selCount={sel.size} selectedWallets={selectedWallets}
-            onReview={goReview} reviewing={reviewing} connected={conn.status === 'on'}
-          />
-        )}
-        {step === 3 && (
-          <ReviewPanel
-            plan={planRes} feeInfo={feeInfo}
-            onBack={() => setStep(2)}
-            onApprove={() => setStep(4)}
-          />
-        )}
-        {step === 4 && (
-          <ExecutePanel
-            plan={planRes} runner={runner} logs={logs} doneMap={doneRef.current}
-            onStart={runAll} onPause={onPause} onResume={() => runAll({ conc: runner.conc, session: null, onlyFailed: true })}
-            onStop={onStop} onRetry={onRetry} onReset={onReset}
-          />
-        )}
-
-        {step === 2 && (
-          <div className="row" style={{ marginTop: 14 }}>
-            <button className="btn btn-ghost" onClick={() => setStep(1)}>← Import</button>
-            <div className="spacer" />
-          </div>
-        )}
-      </div>
-
-      <div className="footer">
+      <footer className="footer relative z-10">
         <span>wallets {wallets.length.toLocaleString()}</span>
         <span>selected {sel.size.toLocaleString()}</span>
         <span>done {doneCount.toLocaleString()}</span>
         <span>fee {fmt(BigInt(feeInfo.fee || '0'), 6)} FLOP</span>
         <span className="spacer" />
-        <span className="mut2">100% client-side · keys never leave this tab · connect RPC:</span>
-        <input className="input mono" style={{ width: 250, height: 28, padding: '2px 8px' }}
-          value={rpc} onChange={(e) => setRpc(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter') doConnect(rpc); }} />
-        <button className="btn btn-sm" onClick={() => doConnect(rpc)}>Connect</button>
-      </div>
+        <span className="mut2">100% client-side · keys never leave this tab</span>
+      </footer>
     </div>
   );
 }
