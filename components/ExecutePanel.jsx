@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
 import VirtualTable from './VirtualTable';
+import AddrLink from './AddrLink';
 import { fmt, short, downloadText } from '@/lib/flop';
 
 export default function ExecutePanel({
@@ -105,8 +106,8 @@ export default function ExecutePanel({
           renderRow={(l) => (
             <>
               <span className="mono mut2">{l.t}</span>
-              <span className="mono cell-clip">{short(l.addr, 7)}</span>
-              <span className="mono cell-clip">{l.to ? short(l.to, 7) : '—'}</span>
+              <span className="mono cell-clip"><AddrLink addr={l.addr} label={short(l.addr, 7)} /></span>
+              <span className="mono cell-clip">{l.to ? <AddrLink addr={l.to} label={short(l.to, 7)} /> : '—'}</span>
               <span className="mono">{l.amt ? fmt(l.amt, 4) : '—'}</span>
               <span>{l.status === 'ok'
                 ? <span className="badge ok" title={l.hash || ''}>{short(l.hash || 'ok', 5)}</span>
