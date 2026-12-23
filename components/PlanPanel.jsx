@@ -1,0 +1,252 @@
+'use client';
+import { useState } from 'react';
+import VirtualTable from './VirtualTable';
+import { generateWallets, downloadText, short, toPlanck } from '@/lib/flop';
+
+export default function PlanPanel({ cfg, setCfg, selCount, selectedWallets, onReview, reviewing, connected }) {
+  const upd = (patch) => setCfg(c => ({ ...c, ...patch }));
+  const [genCount, setGenCount] = useState('5');
+  const [gen, setGen] = useState([]);
+  const [genBusy, setGenBusy] = useState(false);
+  const [csv, setCsv] = useState('');
+  const [kSess, setKSess] = useState('5');
+
+  const destsText = (cfg.destinations || []).join('\n');
+
+  function parseDests(text) {
+    return text.split(/\s+/).map(s => s.trim()).filter(Boolean);
+  }
+  function autoSessions() {
+    const k = Math.max(1, Math.min(200, Number(kSess) || 5));
+    const pct = Math.floor((100 / k) * 100) / 100;
+    const ss = Array.from({ length: k }, (_, i) => ({
+      label: `Session ${i + 1}`,
+      dest: '',
+      pct: i === k - 1 ? Math.round((100 - pct * (k - 1)) * 100) / 100 : pct,
+    }));
+    upd({ sessions: ss });
+  }
+  function updSession(i, patch) {
+    const ss = (cfg.sessions || []).map((s, k) => (k === i ? { ...s, ...patch } : s));
+    upd({ sessions: ss });
+  }
+  function applyCsv() {
+    const manual = { ...(cfg.manual || {}) };
+    let ok = 0;
+    for (const line of csv.split(/\r?\n/)) {
+      const t = line.trim();
+      if (!t || /^address|^wallet/i.test(t)) continue;
+      const parts = t.split(/[\s,;]+/).filter(Boolean);
+      if (parts.length >= 2) {
+        manual[parts[0]] = { to: parts[1], amt: parts[2] || '' };
+        ok++;
+      }
+    }
+    upd({ manual });
+  }
+  function updManual(addr, patch) {
+    upd({ manual: { ...(cfg.manual || {}), [addr]: { ...(cfg.manual || {})[addr], ...patch } } });
+  }
+
+  async function doGenerate() {
+    const n = Math.max(1, Math.min(5000, Math.floor(Number(genCount) || 1)));
+    setGenBusy(true);
+    try {
+      const out = await generateWallets(n, 1);
+      setGen(out);
+    } finally { setGenBusy(false); }
+  }
+  function genToSessions() {
+    if (!gen.length) return;
+    const pct = Math.floor((100 / gen.length) * 100) / 100;
+    upd({
+      mode: 'sessions',
+      sessions: gen.map((w, i) => ({
+        label: `Target ${i + 1}`,
+        dest: w.flop_ss58_address,
+        pct: i === gen.length - 1 ? Math.round((100 - pct * (gen.length - 1)) * 100) / 100 : pct,
+      })),
+    });
+  }
+  function genToSplit() {
+    if (!gen.length) return;
+    upd({ mode: 'split', destinations: gen.map(w => w.flop_ss58_address) });
+  }
+  function exportGen() {
+    if (!gen.length) return;
+    downloadText(`flopkizuna-targets-${gen.length}.json`, JSON.stringify(gen, null, 1));
+  }
+
+  return (
+    <div className="grid">
+      <div className="card">
+        <div className="card-title">02 / Destination mode <span className="tag">{selCount.toLocaleString()} wallet kepilih</span></div>
+        <div className="seg" style={{ marginBottom: 14 }}>
+          {[
+            ['one', 'One destination'],
+            ['split', 'Split ke N alamat'],
+            ['sessions', 'Sessions'],
+            ['manual', 'Manual mapping'],
+          ].map(([k, label]) => (
+            <button key={k} className={cfg.mode === k ? 'on' : ''} onClick={() => upd({ mode: k })}>{label}</button>
+          ))}
+        </div>
+
+        {cfg.mode === 'one' && (
+          <div className="field">
+            <div className="label">Destination address</div>
+            <input className="input mono" placeholder="5..." value={(cfg.destinations || [''])[0]} onChange={(e) => upd({ destinations: [e.target.value.trim()] })} />
+          </div>
+        )}
+
+        {cfg.mode === 'split' && (
+          <div className="stack">
+            <div className="field">
+              <div className="label">Destination addresses — 1 per baris</div>
+              <textarea className="area" placeholder={'5Addr1...\n5Addr2...\n5Addr3...'} value={destsText}
+                onChange={(e) => upd({ destinations: parseDests(e.target.value) })} />
+            </div>
+            <div className="row">
+              <span className="label">Assignment</span>
+              <div className="seg">
+                {[['rr', 'Round-robin'], ['random', 'Random'], ['balanced', 'Balanced']].map(([k, l]) => (
+                  <button key={k} className={cfg.splitAssign === k ? 'on' : ''} onClick={() => upd({ splitAssign: k })}>{l}</button>
+                ))}
+              </div>
+              <span className="mut" style={{ fontSize: 12 }}>
+                {cfg.destinations?.length || 0} alamat · sebanyak apa wallet dibagi ke alamat-alamat itu
+              </span>
+            </div>
+          </div>
+        )}
+
+        {cfg.mode === 'sessions' && (
+          <div className="stack">
+            <div className="row">
+              <span className="label">Jumlah sesi</span>
+              <input className="input" style={{ width: 90 }} value={kSess} onChange={(e) => setKSess(e.target.value)} />
+              <button className="btn btn-sm" onClick={autoSessions}>Auto-bagi rata</button>
+              <button className="btn btn-sm" onClick={() => upd({ sessions: [...(cfg.sessions || []), { label: `Session ${(cfg.sessions || []).length + 1}`, dest: '', pct: 0 }] })}>+ Add session</button>
+              <span className="mut" style={{ fontSize: 12 }}>Tiap sesi bisa di-run terpisah di step Execute</span>
+            </div>
+            {(cfg.sessions || []).map((s, i) => (
+              <div key={i} className="row" style={{ alignItems: 'flex-end' }}>
+                <div className="field" style={{ width: 150 }}>
+                  <div className="label">Label</div>
+                  <input className="input" value={s.label || ''} onChange={(e) => updSession(i, { label: e.target.value })} />
+                </div>
+                <div className="field" style={{ flex: 1, minWidth: 260 }}>
+                  <div className="label">Destination</div>
+                  <input className="input mono" placeholder="5..." value={s.dest || ''} onChange={(e) => updSession(i, { dest: e.target.value.trim() })} />
+                </div>
+                <div className="field" style={{ width: 100 }}>
+                  <div className="label">% wallet</div>
+                  <input className="input" value={s.pct ?? 0} onChange={(e) => updSession(i, { pct: Number(e.target.value) || 0 })} />
+                </div>
+                <button className="btn btn-danger btn-sm" onClick={() => upd({ sessions: (cfg.sessions || []).filter((_, k) => k !== i) })}>×</button>
+              </div>
+            ))}
+            {(cfg.sessions || []).length === 0 && <div className="note">Belum ada sesi. Klik <b>Auto-bagi rata</b> (misal 5 = wallet dibagi 5 potongan untuk 5 alamat berbeda).</div>}
+            {(cfg.sessions || []).length > 0 && (() => {
+              const sum = (cfg.sessions || []).reduce((a, s) => a + (Number(s.pct) || 0), 0);
+              return <div className="mut" style={{ fontSize: 12 }}>Total pct: {sum}% → {selCount.toLocaleString()} wallet dibagi {(cfg.sessions || []).length} sesi</div>;
+            })()}
+          </div>
+        )}
+
+        {cfg.mode === 'manual' && (
+          <div className="stack">
+            <div className="field">
+              <div className="label">Paste CSV: wallet, to, amount</div>
+              <textarea className="area" placeholder={'5WalletA...,5DestA...,1.5\n5WalletB...,5DestB...,all'} value={csv} onChange={(e) => setCsv(e.target.value)} />
+              <div className="row"><button className="btn btn-sm" onClick={applyCsv}>Apply CSV</button><span className="mut" style={{ fontSize: 12 }}>amount kosong = pakai amount rule di bawah</span></div>
+            </div>
+            <VirtualTable
+              cols="1.3fr 1.3fr 110px"
+              head={['wallet', 'destination', 'amount (FLOP)']}
+              rows={selectedWallets.slice(0, 5000)}
+              height={260}
+              renderRow={(w) => {
+                const m = (cfg.manual || {})[w.addr] || {};
+                return (
+                  <>
+                    <span className="mono cell-clip" title={w.addr}>{short(w.addr, 8)}</span>
+                    <input className="input mono" style={{ height: 28, padding: '2px 8px' }} placeholder="5..." value={m.to || ''} onChange={(e) => updManual(w.addr, { to: e.target.value.trim() })} />
+                    <input className="input mono" style={{ height: 28, padding: '2px 8px' }} placeholder="auto" value={m.amt || ''} onChange={(e) => updManual(w.addr, { amt: e.target.value })} />
+                  </>
+                );
+              }}
+              empty="Pilih wallet dulu di step Import"
+            />
+            {selCount > 5000 && <div className="mut" style={{ fontSize: 12 }}>Menampilkan 5,000 wallet pertama dari {selCount.toLocaleString()} — pakai CSV buat sisanya.</div>}
+          </div>
+        )}
+      </div>
+
+      <div className="card">
+        <div className="card-title">Amount rule <span className="tag">per wallet</span></div>
+        <div className="row">
+          <div className="seg">
+            {[['all', 'All (drain)'], ['p25', '25%'], ['p50', '50%'], ['p75', '75%'], ['pct', 'Custom %'], ['fixed', 'Fixed']].map(([k, l]) => (
+              <button key={k} className={cfg.amountMode === k ? 'on' : ''} onClick={() => upd({ amountMode: k })}>{l}</button>
+            ))}
+          </div>
+          {cfg.amountMode === 'pct' && (
+            <div className="field" style={{ width: 130 }}>
+              <div className="label">Percent</div>
+              <input className="input" value={cfg.pct} onChange={(e) => upd({ pct: e.target.value })} />
+            </div>
+          )}
+          {cfg.amountMode === 'fixed' && (
+            <div className="field" style={{ width: 160 }}>
+              <div className="label">Amount FLOP</div>
+              <input className="input" value={cfg.fixed} onChange={(e) => upd({ fixed: e.target.value })} />
+            </div>
+          )}
+        </div>
+        <div className="note" style={{ marginTop: 12 }}>
+          <b>All (drain)</b> = free − fee − ED − buffer 0.0002. Percent dihitung dari free lalu di-cap ke drain. Fee & ED di-query live waktu masuk Review.
+        </div>
+      </div>
+
+      <div className="card">
+        <div className="card-title">Generate receiving wallets <span className="tag">ed25519 · random seed</span></div>
+        <div className="row">
+          <input className="input" style={{ width: 100 }} value={genCount} onChange={(e) => setGenCount(e.target.value)} />
+          <button className="btn btn-primary" disabled={genBusy} onClick={doGenerate}>{genBusy ? 'Generating…' : 'Generate'}</button>
+          <button className="btn" disabled={!gen.length} onClick={exportGen}>Export JSON</button>
+          <button className="btn" disabled={!gen.length} onClick={genToSessions}>Jadikan sessions</button>
+          <button className="btn" disabled={!gen.length} onClick={genToSplit}>Jadikan split destinations</button>
+        </div>
+        {gen.length > 0 && (
+          <div className="stack" style={{ marginTop: 12 }}>
+            <div className="mut" style={{ fontSize: 12 }}>{gen.length} wallet baru — seed ada di file export; dashboard nggak nampilin seed di tabel.</div>
+            <VirtualTable
+              cols="46px 1.6fr 1fr"
+              head={['#', 'address', 'pubkey']}
+              rows={gen}
+              height={180}
+              renderRow={(w, i) => (
+                <>
+                  <span className="mono mut2">{i + 1}</span>
+                  <span className="mono cell-clip">{w.flop_ss58_address}</span>
+                  <span className="mono cell-clip mut">{short(w.ed25519_pubkey_hex, 10)}</span>
+                </>
+              )}
+            />
+          </div>
+        )}
+      </div>
+
+      <div className="row">
+        <div className="spacer" />
+        <span className="mut" style={{ fontSize: 12 }}>
+          {connected ? 'Lanjut = fee di-query live dari chain, lalu masuk halaman review' : 'Connect dulu ke RPC'}
+        </span>
+        <button className="btn btn-primary" disabled={!selCount || reviewing || !connected} onClick={onReview}>
+          {reviewing ? 'Building plan…' : 'Review plan →'}
+        </button>
+      </div>
+    </div>
+  );
+}

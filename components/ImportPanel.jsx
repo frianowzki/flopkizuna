@@ -1,0 +1,110 @@
+'use client';
+import { useRef, useState } from 'react';
+import WalletTable from './WalletTable';
+import { fmt, short } from '@/lib/flop';
+
+export default function ImportPanel({
+  wallets, bal, balInfo, sel, setSel, errors, onFiles, onLoadBal,
+  onExportWallets, onClear, doneLoad,
+}) {
+  const inp = useRef(null);
+  const [over, setOver] = useState(false);
+  const [customN, setCustomN] = useState('');
+  const [minBal, setMinBal] = useState('');
+
+  const total = wallets.length;
+  const selArr = Array.from(sel);
+  let selFree = 0n;
+  for (const a of selArr) if (bal[a]) selFree += BigInt(bal[a].free || '0');
+  const withBal = wallets.filter(w => bal[w.addr] && BigInt(bal[w.addr].free || '0') > 0n).length;
+
+  function pickShard(pct) {
+    const n = Math.max(1, Math.round(total * pct / 100));
+    const idx = wallets.map((_, i) => i);
+    for (let i = idx.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [idx[i], idx[j]] = [idx[j], idx[i]];
+    }
+    setSel(new Set(idx.slice(0, n).map(i => wallets[i].addr)));
+  }
+  function pickCustom() {
+    const n = Math.min(total, Math.max(0, Math.floor(Number(customN) || 0)));
+    if (!n) return;
+    const idx = wallets.map((_, i) => i);
+    for (let i = idx.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [idx[i], idx[j]] = [idx[j], idx[i]];
+    }
+    setSel(new Set(idx.slice(0, n).map(i => wallets[i].addr)));
+  }
+  function pickMin() {
+    const thr = BigInt(Math.round((Number(minBal) || 0) * 1e6)) * 10n ** 12n;
+    setSel(new Set(wallets.filter(w => bal[w.addr] && BigInt(bal[w.addr].free || '0') >= thr).map(w => w.addr)));
+  }
+  function toggle(addr) {
+    const s = new Set(sel);
+    if (s.has(addr)) s.delete(addr); else s.add(addr);
+    setSel(s);
+  }
+
+  return (
+    <div className="grid">
+      <div className="card">
+        <div className="card-title">01 / Import wallet JSON <span className="tag">client-side · key nggak pernah dikirim ke server</span></div>
+        <div
+          className={`drop ${over ? 'over' : ''}`}
+          onClick={() => inp.current && inp.current.click()}
+          onDragOver={(e) => { e.preventDefault(); setOver(true); }}
+          onDragLeave={() => setOver(false)}
+          onDrop={(e) => { e.preventDefault(); setOver(false); if (e.dataTransfer.files?.length) onFiles(e.dataTransfer.files); }}
+        >
+          <div className="drop-title">Drop file JSON di sini — atau klik buat pilih</div>
+          <div className="drop-sub">Single wallet, array, object map, atau NDJSON. Multi-file sekaligus boleh. Auto-detect seed / mnemonic / ss58 address.</div>
+          <input ref={inp} type="file" accept=".json,.txt,.ndjson,application/json" multiple hidden
+            onChange={(e) => { if (e.target.files?.length) onFiles(e.target.files); e.target.value = ''; }} />
+        </div>
+        {errors && errors.length > 0 && (
+          <div className="note" style={{ marginTop: 12 }}>
+            {errors.slice(0, 6).map((e, i) => <div key={i}>{e}</div>)}
+            {errors.length > 6 && <div>+{errors.length - 6} lagi</div>}
+          </div>
+        )}
+        <div className="row" style={{ marginTop: 12 }}>
+          <button className="btn" disabled={!wallets.length} onClick={onExportWallets}>Export wallets JSON</button>
+          <button className="btn btn-ghost" disabled={!wallets.length} onClick={onClear}>Clear semua</button>
+          <div className="spacer" />
+          <span className="mut" style={{ fontSize: 12 }}>Keys cuma ada di memori tab ini</span>
+        </div>
+      </div>
+
+      <div className="grid g4">
+        <div className="stat"><div className="stat-k">Wallets loaded</div><div className="stat-v">{total.toLocaleString()}</div><div className="stat-s">{wallets.filter(w => w.hasSeed).length.toLocaleString()} punya key</div></div>
+        <div className="stat"><div className="stat-k">Selected</div><div className="stat-v">{sel.size.toLocaleString()}</div><div className="stat-s">{total ? Math.round(sel.size / total * 100) + '% dari total' : '—'}</div></div>
+        <div className="stat"><div className="stat-k">Selected balance</div><div className="stat-v">{fmt(selFree, 2)}</div><div className="stat-s">FLOP (live)</div></div>
+        <div className="stat"><div className="stat-k">Sudah done</div><div className="stat-v">{doneLoad ? Object.keys(doneLoad).length.toLocaleString() : '0'}</div><div className="stat-s">{withBal.toLocaleString()} wallet ada saldo</div></div>
+      </div>
+
+      <div className="card">
+        <div className="card-title">Balance + selection <span className="tag">{balInfo.on ? `${balInfo.done.toLocaleString()} / ${balInfo.total.toLocaleString()}` : (total ? 'balance belum di-load' : '')}</span></div>
+        {balInfo.on && <div className="bar" style={{ marginBottom: 12 }}><i style={{ width: Math.round(balInfo.done / Math.max(1, balInfo.total) * 100) + '%' }} /></div>}
+        <div className="row" style={{ marginBottom: 12 }}>
+          <button className="btn btn-primary" disabled={!total || balInfo.on} onClick={onLoadBal}>{balInfo.on ? 'Loading…' : 'Load live balances'}</button>
+          <div className="spacer" />
+          <div className="seg">
+            <button onClick={() => setSel(new Set(wallets.map(w => w.addr)))} disabled={!total}>All</button>
+            <button onClick={() => setSel(new Set())} disabled={!total}>None</button>
+            <button onClick={() => { const s = new Set(sel); setSel(new Set(wallets.filter(w => !s.has(w.addr)).map(w => w.addr))); }} disabled={!total}>Invert</button>
+            <button onClick={() => pickShard(25)} disabled={!total}>25%</button>
+            <button onClick={() => pickShard(50)} disabled={!total}>50%</button>
+            <button onClick={() => pickShard(75)} disabled={!total}>75%</button>
+          </div>
+          <input className="input" style={{ width: 110 }} placeholder="N wallet" value={customN} onChange={(e) => setCustomN(e.target.value)} />
+          <button className="btn btn-sm" disabled={!total || !customN} onClick={pickCustom}>Pick N</button>
+          <input className="input" style={{ width: 130 }} placeholder="min FLOP" value={minBal} onChange={(e) => setMinBal(e.target.value)} />
+          <button className="btn btn-sm" disabled={!total} onClick={pickMin}>≥ balance</button>
+        </div>
+        <WalletTable wallets={wallets} bal={bal} sel={sel} onToggle={toggle} />
+      </div>
+    </div>
+  );
+}
