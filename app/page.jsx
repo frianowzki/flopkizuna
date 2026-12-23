@@ -1,18 +1,14 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import './globals.css';
-import { Upload, SlidersHorizontal, ShieldCheck, Rocket, ChartPie, Sun, Moon, Eraser } from 'lucide-react';
+import { Upload, SlidersHorizontal, ShieldCheck, Rocket, ChartPie, Sun, Moon, Trash2, GitCompareArrows } from 'lucide-react';
 import ImportPanel from '@/components/ImportPanel';
+import ComparePanel from '@/components/ComparePanel';
 import PlanPanel from '@/components/PlanPanel';
 import ReviewPanel from '@/components/ReviewPanel';
 import ExecutePanel from '@/components/ExecutePanel';
 import PortfolioPanel from '@/components/PortfolioPanel';
 import PasswordGate from '@/components/PasswordGate';
-import { BackgroundBeams } from '@/components/ui/background-beams';
-import { Spotlight } from '@/components/ui/spotlight';
-import { AnimatedTabs } from '@/components/ui/animated-tabs';
-import { BlurFade } from '@/components/ui/blur-fade';
-import { Confetti } from '@/components/ui/confetti';
 import * as chain from '@/lib/chain';
 import { parseWalletJson, downloadText, isValidAddress, fmt } from '@/lib/flop';
 import { buildPlan } from '@/lib/plan';
@@ -48,7 +44,6 @@ function Desk() {
   const [logs, setLogs] = useState([]);
   const [doneCount, setDoneCount] = useState(0);
   const [toast, setToast] = useState('');
-  const [confetti, setConfetti] = useState(false);
   const [runner, setRunner] = useState({
     status: 'idle', conc: 8, total: 0, processed: 0, ok: 0, fail: 0,
     sent: 0n, rate: 0, eta: 0, msg: '',
@@ -211,10 +206,10 @@ function Desk() {
   // ── execution ─────────────────────────
   const publish = (c, t0, total) => {
     const el = (Date.now() - t0) / 1000;
-    const rate = el > 0 ? c.processed / el : 0;
+    const ratio = el > 0 ? c.processed / el : 0;
     setRunner((r) => ({
       ...r, processed: c.processed, ok: c.ok, fail: c.fail, sent: c.sent,
-      rate, eta: rate > 0 ? (total - c.processed) / rate : 0,
+      rate: ratio, eta: ratio > 0 ? (total - c.processed) / ratio : 0,
     }));
   };
 
@@ -301,10 +296,6 @@ function Desk() {
       processed: c.processed, ok: c.ok, fail: c.fail, sent: c.sent,
       msg: pausedNow ? 'Paused — click Resume to continue.' : `Done: ${c.ok} succeeded, ${c.fail} failed.`,
     }));
-    if (!pausedNow && !flags.current.stop && c.ok > 0 && c.fail === 0) {
-      setConfetti(true);
-      setTimeout(() => setConfetti(false), 3200);
-    }
   }
 
   function onPause() { flags.current.pause = true; }
@@ -333,23 +324,33 @@ function Desk() {
   }, [wallets, bal]);
 
   const tabs = [
-    { value: 'import', label: 'Import', icon: <Upload size={13} /> },
-    { value: 'plan', label: 'Plan', icon: <SlidersHorizontal size={13} />, disabled: !wallets.length },
-    { value: 'review', label: 'Review', icon: <ShieldCheck size={13} />, disabled: !planRes },
-    { value: 'execute', label: 'Execute', icon: <Rocket size={13} />, disabled: !planRes },
-    { value: 'portfolio', label: 'Portfolio', icon: <ChartPie size={13} /> },
+    { value: 'import', label: 'Import', icon: <Upload size={14} /> },
+    { value: 'compare', label: 'Compare', icon: <GitCompareArrows size={14} /> },
+    { value: 'plan', label: 'Plan', icon: <SlidersHorizontal size={14} />, disabled: !wallets.length },
+    { value: 'review', label: 'Review', icon: <ShieldCheck size={14} />, disabled: !planRes },
+    { value: 'execute', label: 'Execute', icon: <Rocket size={14} />, disabled: !planRes },
+    { value: 'portfolio', label: 'Portfolio', icon: <ChartPie size={14} /> },
   ];
 
   return (
-    <div className="app relative overflow-x-clip">
-      <Spotlight />
-      <BackgroundBeams className="fixed left-0 top-0 h-[70vh] w-full opacity-40" />
-      {confetti && <Confetti />}
-
-      <header className="topbar relative z-20">
-        <AnimatedTabs tabs={tabs} value={step} onChange={setStep} />
+    <div className="app">
+      <header className="topbar">
+        <nav className="nav">
+          {tabs.map((t) => (
+            <button
+              key={t.value}
+              className={`nav-btn ${step === t.value ? 'active' : ''}`}
+              disabled={t.disabled}
+              aria-current={step === t.value ? 'page' : undefined}
+              onClick={() => setStep(t.value)}
+            >
+              {t.icon}
+              {t.label}
+            </button>
+          ))}
+        </nav>
         <div className="topbar-mid">
-          {toast && <span className="badge info hidden sm:inline-flex">{toast}</span>}
+          {toast && <span className="badge info" style={{ display: 'inline-flex' }}>{toast}</span>}
           <span className="net-pill" title={conn.err || RPC}>
             <span className={`dot ${conn.status === 'on' ? 'on' : conn.status === 'err' ? 'err' : ''}`} />
             {conn.status === 'on' ? `${RPC.replace('wss://', '')} · #${conn.block.toLocaleString()}` : conn.status === 'connecting' ? 'connecting…' : conn.status === 'err' ? 'reconnecting…' : 'offline'}
@@ -357,41 +358,40 @@ function Desk() {
           <button className="icon-btn" title="Toggle theme" onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}>
             {theme === 'dark' ? <Moon size={15} /> : <Sun size={15} />}
           </button>
-          <button className="icon-btn" title="Wipe keys" onClick={wipeKeys}><Eraser size={15} /></button>
+          <button className="icon-btn" title="Wipe keys from this tab" onClick={wipeKeys}><Trash2 size={15} /></button>
         </div>
       </header>
 
-      <main className="main relative z-10">
-        <BlurFade key={step}>
-          {step === 'import' && (
-            <ImportPanel
-              wallets={wallets} bal={bal} balInfo={balInfo} sel={sel} setSel={setSel}
-              errors={errors} onFiles={onFiles} onLoadBal={() => loadBal(wallets)}
-              onExportWallets={onExportWallets} onClear={onClear} doneLoad={doneRef.current}
-              totalFree={totalFree}
-            />
-          )}
-          {step === 'plan' && (
-            <PlanPanel
-              cfg={cfg} setCfg={setCfg} selCount={sel.size} selectedWallets={selectedWallets}
-              onReview={goReview} reviewing={reviewing} connected={conn.status === 'on'}
-            />
-          )}
-          {step === 'review' && (
-            <ReviewPanel plan={planRes} feeInfo={feeInfo} onBack={() => setStep('plan')} onApprove={() => setStep('execute')} />
-          )}
-          {step === 'execute' && (
-            <ExecutePanel
-              plan={planRes} runner={runner} logs={logs} doneMap={doneRef.current}
-              onStart={runAll} onPause={onPause} onResume={() => runAll({ conc: runner.conc, session: null, onlyFailed: true })}
-              onStop={onStop} onRetry={onRetry} onReset={onReset}
-            />
-          )}
-          {step === 'portfolio' && <PortfolioPanel wallets={wallets} bal={bal} sel={sel} />}
-        </BlurFade>
+      <main className="main">
+        {step === 'import' && (
+          <ImportPanel
+            wallets={wallets} bal={bal} balInfo={balInfo} sel={sel} setSel={setSel}
+            errors={errors} onFiles={onFiles} onLoadBal={() => loadBal(wallets)}
+            onExportWallets={onExportWallets} onClear={onClear} doneLoad={doneRef.current}
+            totalFree={totalFree}
+          />
+        )}
+        {step === 'compare' && <ComparePanel />}
+        {step === 'plan' && (
+          <PlanPanel
+            cfg={cfg} setCfg={setCfg} selCount={sel.size} selectedWallets={selectedWallets}
+            onReview={goReview} reviewing={reviewing} connected={conn.status === 'on'}
+          />
+        )}
+        {step === 'review' && (
+          <ReviewPanel plan={planRes} feeInfo={feeInfo} onBack={() => setStep('plan')} onApprove={() => setStep('execute')} />
+        )}
+        {step === 'execute' && (
+          <ExecutePanel
+            plan={planRes} runner={runner} logs={logs} doneMap={doneRef.current}
+            onStart={runAll} onPause={onPause} onResume={() => runAll({ conc: runner.conc, session: null, onlyFailed: true })}
+            onStop={onStop} onRetry={onRetry} onReset={onReset}
+          />
+        )}
+        {step === 'portfolio' && <PortfolioPanel wallets={wallets} bal={bal} sel={sel} />}
       </main>
 
-      <footer className="footer relative z-10">
+      <footer className="footer">
         <span>wallets {wallets.length.toLocaleString()}</span>
         <span>selected {sel.size.toLocaleString()}</span>
         <span>done {doneCount.toLocaleString()}</span>

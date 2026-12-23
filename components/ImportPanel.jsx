@@ -1,12 +1,6 @@
 'use client';
 import { useRef, useState } from 'react';
 import WalletTable from './WalletTable';
-import { MagicCard } from './ui/magic-card';
-import { BorderBeam } from './ui/border-beam';
-import { Meteors } from './ui/meteors';
-import { ShimmerButton } from './ui/shimmer-button';
-import { MovingBorderButton } from './ui/moving-border';
-import { NumberTicker } from './ui/number-ticker';
 import { fmt, short } from '@/lib/flop';
 
 export default function ImportPanel({
@@ -65,9 +59,8 @@ export default function ImportPanel({
           onDragLeave={() => setOver(false)}
           onDrop={(e) => { e.preventDefault(); setOver(false); if (e.dataTransfer.files?.length) onFiles(e.dataTransfer.files); }}
         >
-          <Meteors number={10} />
-          <div className="drop-title" style={{ position: 'relative', zIndex: 1 }}>Drop JSON files here — or click to choose</div>
-          <div className="drop-sub" style={{ position: 'relative', zIndex: 1 }}>Single wallet, array, object map, or NDJSON. Multiple files at once are fine. Auto-detects seed / mnemonic / ss58 address.</div>
+          <div className="drop-title">Drop JSON files here — or click to choose</div>
+          <div className="drop-sub">Single wallet, array, object map, or NDJSON. Multiple files at once are fine. Auto-detects seed / mnemonic / ss58 address.</div>
           <input ref={inp} type="file" accept=".json,.txt,.ndjson,application/json" multiple hidden
             onChange={(e) => { if (e.target.files?.length) onFiles(e.target.files); e.target.value = ''; }} />
         </div>
@@ -78,7 +71,7 @@ export default function ImportPanel({
           </div>
         )}
         <div className="row" style={{ marginTop: 12 }}>
-          <MovingBorderButton disabled={!wallets.length} onClick={onExportWallets}>Export wallets JSON</MovingBorderButton>
+          <button className="btn" disabled={!wallets.length} onClick={onExportWallets}>Export wallets JSON</button>
           <button className="btn btn-ghost" disabled={!wallets.length} onClick={onClear}>Clear all</button>
           <div className="spacer" />
           <span className="mut" style={{ fontSize: 12 }}>Keys live only in this tab memory</span>
@@ -86,39 +79,38 @@ export default function ImportPanel({
       </div>
 
       <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(196px, 1fr))' }}>
-        <MagicCard className="stat relative overflow-hidden">
-          <BorderBeam duration={11} />
+        <div className="stat">
           <div className="stat-k">Wallets loaded</div>
-          <div className="stat-v"><NumberTicker value={total} /></div>
+          <div className="stat-v">{total.toLocaleString()}</div>
           <div className="stat-s">{wallets.filter(w => w.hasSeed).length.toLocaleString()} with signing key</div>
-        </MagicCard>
-        <MagicCard className="stat relative overflow-hidden">
+        </div>
+        <div className="stat">
           <div className="stat-k">Total FLOP in file</div>
           <div className="stat-v">{fmt(totalFree || 0n, 2)}</div>
           <div className="stat-s">live · {withBal.toLocaleString()} wallets funded</div>
-        </MagicCard>
-        <MagicCard className="stat relative overflow-hidden">
+        </div>
+        <div className="stat">
           <div className="stat-k">Selected</div>
-          <div className="stat-v"><NumberTicker value={sel.size} /></div>
+          <div className="stat-v">{sel.size.toLocaleString()}</div>
           <div className="stat-s">{total ? Math.round(sel.size / total * 100) + '% of total' : '—'}</div>
-        </MagicCard>
-        <MagicCard className="stat relative overflow-hidden">
+        </div>
+        <div className="stat">
           <div className="stat-k">Selected balance</div>
           <div className="stat-v">{fmt(selFree, 2)}</div>
           <div className="stat-s">FLOP (live)</div>
-        </MagicCard>
-        <MagicCard className="stat relative overflow-hidden">
+        </div>
+        <div className="stat">
           <div className="stat-k">Completed</div>
-          <div className="stat-v"><NumberTicker value={doneLoad ? Object.keys(doneLoad).length : 0} /></div>
+          <div className="stat-v">{(doneLoad ? Object.keys(doneLoad).length : 0).toLocaleString()}</div>
           <div className="stat-s">tx already confirmed</div>
-        </MagicCard>
+        </div>
       </div>
 
       <div className="card">
         <div className="card-title">Balance + selection <span className="tag">{balInfo.on ? `${balInfo.done.toLocaleString()} / ${balInfo.total.toLocaleString()}` : (total ? 'balances not loaded yet' : '')}</span></div>
         {balInfo.on && <div className="bar" style={{ marginBottom: 12 }}><i style={{ width: Math.round(balInfo.done / Math.max(1, balInfo.total) * 100) + '%' }} /></div>}
         <div className="row" style={{ marginBottom: 12 }}>
-          <ShimmerButton disabled={!total || balInfo.on} onClick={onLoadBal}>{balInfo.on ? 'Loading…' : 'Load live balances'}</ShimmerButton>
+          <button className="btn btn-primary" disabled={!total || balInfo.on} onClick={onLoadBal}>{balInfo.on ? 'Loading…' : 'Load live balances'}</button>
           <div className="spacer" />
           <div className="seg">
             <button onClick={() => setSel(new Set(wallets.map(w => w.addr)))} disabled={!total}>All</button>

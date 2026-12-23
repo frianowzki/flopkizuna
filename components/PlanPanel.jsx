@@ -2,8 +2,6 @@
 import { useState } from 'react';
 import VirtualTable from './VirtualTable';
 import { generateWallets, downloadText, short, toPlanck } from '@/lib/flop';
-import { ShimmerButton } from './ui/shimmer-button';
-import { BorderBeam } from './ui/border-beam';
 
 export default function PlanPanel({ cfg, setCfg, selCount, selectedWallets, onReview, reviewing, connected }) {
   const upd = (patch) => setCfg(c => ({ ...c, ...patch }));
@@ -81,8 +79,7 @@ export default function PlanPanel({ cfg, setCfg, selCount, selectedWallets, onRe
 
   return (
     <div className="grid">
-      <div className="card" style={{ position: 'relative', overflow: 'hidden' }}>
-        <BorderBeam duration={12} />
+      <div className="card">
         <div className="card-title">02 / Destination mode <span className="tag">{selCount.toLocaleString()} wallets selected</span></div>
         <div className="seg" style={{ marginBottom: 14 }}>
           {[
@@ -216,7 +213,7 @@ export default function PlanPanel({ cfg, setCfg, selCount, selectedWallets, onRe
         <div className="card-title">Generate receiving wallets <span className="tag">ed25519 · random seed</span></div>
         <div className="row">
           <input className="input" style={{ width: 120 }} placeholder="How many?" title="How many new wallets to generate" value={genCount} onChange={(e) => setGenCount(e.target.value)} />
-          <ShimmerButton disabled={genBusy} onClick={doGenerate}>{genBusy ? 'Generating…' : 'Generate'}</ShimmerButton>
+          <button className="btn btn-primary" disabled={genBusy} onClick={doGenerate}>{genBusy ? 'Generating…' : 'Generate'}</button>
           <button className="btn" disabled={!gen.length} onClick={exportGen}>Export JSON</button>
           <button className="btn" disabled={!gen.length} onClick={genToSessions}>Use as sessions</button>
           <button className="btn" disabled={!gen.length} onClick={genToSplit}>Use as split destinations</button>
@@ -246,9 +243,9 @@ export default function PlanPanel({ cfg, setCfg, selCount, selectedWallets, onRe
         <span className="mut" style={{ fontSize: 12 }}>
           {connected ? 'Next = fee is queried live from the chain, then opens the review page' : 'Connect to RPC first'}
         </span>
-        <ShimmerButton disabled={!selCount || reviewing || !connected} onClick={onReview}>
+        <button className="btn btn-primary" disabled={!selCount || reviewing || !connected} onClick={onReview}>
           {reviewing ? 'Building plan…' : 'Review plan →'}
-        </ShimmerButton>
+        </button>
       </div>
     </div>
   );

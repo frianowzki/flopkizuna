@@ -1,5 +1,4 @@
 @import "tailwindcss";
-@import "./ui-components.css";
 
 :root {
   --bg: #08090b;
@@ -242,3 +241,37 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
 .kv { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-bottom: 1px dashed color-mix(in srgb, var(--line) 70%, transparent); font-size: 12.5px; }
 .kv:last-child { border-bottom: 0; }
 .kv span:last-child { font-family: var(--mono); }
+
+/* ── nav (minimal) ───────────────────────── */
+.nav { display: flex; align-items: center; gap: 2px; flex-wrap: wrap; }
+.nav-btn {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 7px 12px; border-radius: 9px;
+  border: 1px solid transparent; background: transparent;
+  color: var(--mut); font-size: 13px; cursor: pointer;
+  transition: color .15s, background .15s;
+}
+.nav-btn svg { opacity: .8; flex: none; }
+.nav-btn:hover:not(:disabled) { color: var(--txt); background: var(--panel); }
+.nav-btn.active { color: var(--txt); background: var(--panel2); border-color: var(--line2); }
+.nav-btn.active svg { color: var(--acc); opacity: 1; }
+.nav-btn:disabled { opacity: .38; cursor: not-allowed; }
+
+/* ── compare ─────────────────────────────── */
+.chip {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 5px 6px 5px 11px; border-radius: 9px;
+  border: 1px solid var(--line2); background: var(--panel2);
+  font-size: 12.5px; max-width: 100%;
+}
+.chip .x {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 20px; height: 20px; border-radius: 6px; border: 0;
+  background: transparent; color: var(--mut); cursor: pointer;
+}
+.chip .x:hover { color: var(--bad); background: var(--bg2); }
+.matrix { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.matrix th, .matrix td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; }
+.matrix th { font-weight: 500; color: var(--mut2); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+.matrix td.num { font-family: var(--mono); }
+.matrix tr:last-child td { border-bottom: 0; }

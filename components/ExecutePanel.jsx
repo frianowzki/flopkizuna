@@ -2,7 +2,6 @@
 import { useState } from 'react';
 import VirtualTable from './VirtualTable';
 import { fmt, short, downloadText } from '@/lib/flop';
-import { ShimmerButton } from './ui/shimmer-button';
 
 export default function ExecutePanel({
   plan, runner, logs, doneMap, onStart, onPause, onResume, onStop, onRetry, onReset,
@@ -61,10 +60,10 @@ export default function ExecutePanel({
           )}
           <div className="spacer" />
           {runner.status !== 'running' && (
-            <ShimmerButton disabled={!totalRows && runner.status !== 'paused'}
+            <button className="btn btn-primary" disabled={!totalRows && runner.status !== 'paused'}
               onClick={() => onStart({ conc, session: sess === 'all' ? null : Number(sess), onlyFailed: runner.status === 'paused' })}>
               {runner.status === 'paused' ? '▸ Resume' : '▸ Start / run'}
-            </ShimmerButton>
+            </button>
           )}
           {runner.status === 'running' && (
             <>
