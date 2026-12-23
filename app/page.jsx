@@ -119,9 +119,15 @@ function Desk() {
     setBalInfo({ on: true, done: 0, total: list.length });
     try {
       const addrs = list.map((w) => w.addr);
-      const res = await chain.fetchAccounts(addrs, (d, t) => {
-        if (d === t || d % 2000 === 0) setBalInfo({ on: true, done: d, total: t });
-      });
+      const prog = (d, t) => { if (d === t || d % 2000 === 0) setBalInfo({ on: true, done: d, total: t }); };
+      let res;
+      try {
+        res = await chain.fetchAccounts(addrs, prog);
+      } catch {
+        // connection probably dropped — reconnect once and retry the whole read
+        await doConnect();
+        res = await chain.fetchAccounts(addrs, prog);
+      }
       setBal(res);
       setBalInfo({ on: false, done: addrs.length, total: addrs.length });
       setBalDone(true);
@@ -204,7 +210,11 @@ function Desk() {
         if (alive) setVoucherInfo({ on: false, phase: '', done: addrs.length, total: addrs.length });
       } catch (e) {
         voucherDone.current = false;
-        if (alive) { setVoucherInfo({ on: false, phase: '', done: 0, total: 0 }); flash('Voucher scan failed: ' + String(e.message || e).slice(0, 70)); }
+        if (alive) {
+          setVoucherInfo({ on: false, phase: '', done: 0, total: 0 });
+          flash('Voucher scan failed: ' + String(e.message || e).slice(0, 70));
+          if (voucherTries.current < 2) { try { await chain.connect(RPC); } catch { /* ignore */ } setScanNonce((n) => n + 1); }
+        }
       }
     })();
     return () => { alive = false; };
