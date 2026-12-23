@@ -113,7 +113,7 @@ export default function ExecutePanel({
                 : <span className="badge bad" title={l.err || ''}>{String(l.err || 'fail').slice(0, 34)}</span>}</span>
             </>
           )}
-          empty="Belum ada tx"
+          empty="No transactions yet"
         />
       </div>
     </div>

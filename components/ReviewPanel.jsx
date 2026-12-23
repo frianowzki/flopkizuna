@@ -27,7 +27,7 @@ export default function ReviewPanel({ plan, feeInfo, onBack, onApprove }) {
   return (
     <div className="grid">
       <div className="grid g4">
-        <div className="stat"><div className="stat-k">Transactions</div><div className="stat-v">{plan.okCount.toLocaleString()}</div><div className="stat-s">{plan.badCount.toLocaleString()} dilewati (error)</div></div>
+        <div className="stat"><div className="stat-k">Transactions</div><div className="stat-v">{plan.okCount.toLocaleString()}</div><div className="stat-s">{plan.badCount.toLocaleString()} skipped (error)</div></div>
         <div className="stat"><div className="stat-k">Total amount</div><div className="stat-v">{fmt(plan.totalAmt, 2)}</div><div className="stat-s">FLOP delivered to destination</div></div>
         <div className="stat"><div className="stat-k">Est. fee</div><div className="stat-v">{fmt(plan.totalFee, 2)}</div><div className="stat-s">{fmt(feeInfo.fee, 6)} / tx (live)</div></div>
         <div className="stat"><div className="stat-k">Total debit</div><div className="stat-v">{fmt(totalDebit, 2)}</div><div className="stat-s">amount + fee</div></div>
@@ -35,7 +35,7 @@ export default function ReviewPanel({ plan, feeInfo, onBack, onApprove }) {
 
       {Object.keys(errCounts).length > 0 && (
         <div className="note">
-          <b>Dilewati:</b>{' '}
+          <b>Skipped:</b>{' '}
           {Object.entries(errCounts).map(([k, v]) => `${k} ×${v}`).join(' · ')}
         </div>
       )}
