@@ -11896,8 +11896,6 @@ $('install').addEventListener('click',async function(){
 window.addEventListener('appinstalled',function(){
   $('install').hidden=true;installRequest=null;
 });
-})();
-
 /* ---------- Flopkizuna addition: bulk import multi-wallet JSON ---------- */
 (function(){
   var fileEl=document.getElementById('bulk-file');
@@ -11950,6 +11948,8 @@ window.addEventListener('appinstalled',function(){
     finally{ btn.disabled=false; }
   });
 })();
+})();
+
 </script>
 </body>
 </html>
