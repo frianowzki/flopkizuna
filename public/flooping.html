@@ -11941,6 +11941,7 @@ window.addEventListener('appinstalled',function(){
         }catch(e){ failed++; lastErr=String(e&&e.message||e); }
         if(i%10===9)setBulk('info','Importing… '+(i+1)+'/'+arr.length);
       }
+      try{ if(!state.wallet){ var recs=walletRecords(); if(recs.length) await switchWallet(recs[0].address); } }catch(e){}
       renderWalletList();
       if(typeof refreshBalance==='function')refreshBalance();
       setBulk(added?('ok'):'info','Imported '+added+' wallets'+(skipped?(' · skipped '+skipped):'')+(failed?(' · failed '+failed):'')+'.'+(failed&&lastErr?(' Last error: '+lastErr.slice(0,120)):''));
