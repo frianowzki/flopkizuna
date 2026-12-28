@@ -421,6 +421,8 @@ input::placeholder, .area::placeholder { color: var(--mut2); }
 .flp-stats .k { font-size: 10.5px; letter-spacing: 1.2px; color: var(--f-dim); text-transform: uppercase; }
 .flp-stats .v { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 13px; margin-top: 2px; overflow-wrap: anywhere; }
 .flp-search { margin-bottom: 6px; }
+.flp-src.mono { word-break: break-all; }
+.flp-sendcard textarea { min-height: 64px; }
 .flp-spin { display: inline-block; animation: flp-spin 1s linear infinite; }
 @keyframes flp-spin { to { transform: rotate(360deg); } }
 .flp-rename-box { margin-top: 6px; }

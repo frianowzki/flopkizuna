@@ -493,7 +493,7 @@ function Desk() {
       </header>
 
       <main className="main">
-        <section className="card hero">
+        {step !== 'send' && (<section className="card hero">
           <div className="row" style={{ alignItems: 'flex-start' }}>
             <div style={{ minWidth: 0 }}>
               <div className="wname">FLOP Desk</div>
@@ -515,7 +515,7 @@ function Desk() {
             <div><div className="k">Confirmed</div><div className="v">{doneCount.toLocaleString()}</div></div>
             <div><div className="k">Block</div><div className="v">{conn.block ? conn.block.toLocaleString() : '—'}</div></div>
           </div>
-        </section>
+        </section>)}
         {step === 'import' && (
           <ImportPanel
             wallets={wallets} bal={bal} balInfo={balInfo} sel={sel} setSel={setSel}

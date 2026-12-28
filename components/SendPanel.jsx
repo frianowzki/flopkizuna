@@ -314,7 +314,7 @@ export default function SendPanel({ wallets, bal, names, onRename, feeInfo, conn
               )}
               {fromOptions.map((x) => (
                 <option key={x.addr} value={x.addr}>
-                  {nameOf(x)} · {short(x.addr)} · {bal[x.addr] ? fmt(bal[x.addr].free, 2) : '…'} FLOP
+                  {nameOf(x)} · {short(x.addr)}
                 </option>
               ))}
             </select>
