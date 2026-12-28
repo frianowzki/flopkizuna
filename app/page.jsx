@@ -504,7 +504,7 @@ function Desk() {
         {step === 'send' && (
           <SendPanel
             wallets={wallets} bal={bal} names={names} onRename={renameWallet}
-            feeInfo={feeInfo} conn={conn} onRefresh={refreshOne}
+            feeInfo={feeInfo} conn={conn} onRefresh={refreshOne} onClose={() => setStep('import')}
           />
         )}
         {step === 'compare' && <ComparePanel />}
