@@ -1,0 +1,18 @@
+{
+  "id": "/",
+  "name": "Flooping",
+  "short_name": "Flooping",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0c0d0a",
+  "theme_color": "#0c0d0a",
+  "icons": [
+    {"src": "/assets/icon-192.png", "type": "image/png", "sizes": "192x192"},
+    {"src": "/assets/icon-512.png", "type": "image/png", "sizes": "512x512", "purpose": "any maskable"}
+  ],
+  "shortcuts": [
+    {"name": "Spend", "url": "/#/spend"},
+    {"name": "Chat", "url": "/#/chat"}
+  ]
+}
