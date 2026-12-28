@@ -386,11 +386,11 @@ input::placeholder, .area::placeholder { color: var(--mut2); }
    Flooping-style Send panel (components/SendPanel.jsx, scope .flp)
    ───────────────────────────────────────────────────────────── */
 .flp {
-  --f-bg: #0c0d0a; --f-panel: #161814; --f-panel2: #1e201b;
-  --f-line: #30332a; --f-line2: #42463a;
-  --f-ink: #f2f3ec; --f-mut: #b2b8a9; --f-dim: #959c8b;
-  --f-lime: #a0d040; --f-lime-hi: #b7dc3f; --f-lime-ink: #12140e;
-  --f-inset: #0e0f0c; --f-control: #2a2e24; --f-strong: #607d26;
+  --f-bg: var(--bg); --f-panel: var(--panel); --f-panel2: var(--panel2);
+  --f-line: var(--line2); --f-line2: var(--line2);
+  --f-ink: var(--txt); --f-mut: var(--mut); --f-dim: var(--mut2);
+  --f-lime: var(--acc); --f-lime-hi: var(--acc-hi); --f-lime-ink: var(--acc-ink);
+  --f-inset: var(--bg2); --f-control: var(--panel2); --f-strong: var(--strong);
   --f-ui: 'DM Sans', system-ui, sans-serif;
   --f-display: 'Bricolage Grotesque', 'DM Sans', system-ui, sans-serif;
 
@@ -398,6 +398,37 @@ input::placeholder, .area::placeholder { color: var(--mut2); }
   font-family: var(--f-ui);
   font-size: 15px;
   line-height: 1.4;
+}
+
+/* send tab: 1 column on mobile (flooping stack), 2 columns on desktop (balance | send) */
+.flp.sendgrid {
+  display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr);
+  max-width: 480px; margin: 0 auto; align-items: start;
+}
+.flp-balrow { display: flex; align-items: baseline; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+.flp-bal {
+  font-family: var(--f-display); font-weight: 700; font-size: clamp(30px, 7vw, 44px);
+  line-height: 1; letter-spacing: -0.5px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
+}
+.flp-balunit {
+  font-family: var(--f-display); font-weight: 700; font-size: clamp(16px, 4vw, 22px);
+  letter-spacing: 2px; color: var(--f-lime);
+}
+.flp-stats {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px;
+  margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--f-line);
+}
+.flp-stats .k { font-size: 10.5px; letter-spacing: 1.2px; color: var(--f-dim); text-transform: uppercase; }
+.flp-stats .v { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 13px; margin-top: 2px; overflow-wrap: anywhere; }
+.flp-search { margin-bottom: 6px; }
+.flp-spin { display: inline-block; animation: flp-spin 1s linear infinite; }
+@keyframes flp-spin { to { transform: rotate(360deg); } }
+.flp-rename-box { margin-top: 6px; }
+.flp-rename-box summary { min-height: 40px; font-size: 14.5px; }
+.flp-iconbtn:disabled { opacity: .5; cursor: not-allowed; }
+@media (min-width: 860px) {
+  .flp.sendgrid { grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr); max-width: 1060px; }
+  .flp-balance { position: sticky; top: 14px; }
 }
 .flp * { box-sizing: border-box; }
 .flp-col { max-width: 480px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
@@ -457,9 +488,9 @@ input::placeholder, .area::placeholder { color: var(--mut2); }
 
 .flp-status { border-radius: 11px; padding: 11px 13px; font-size: 14px; margin-top: 12px; display: none; word-break: break-word; }
 .flp-status.show { display: block; }
-.flp-status.ok { background: #161f0d; border: 1px solid #46541f; color: #e6f3bb; }
-.flp-status.err { background: #2a1712; border: 1px solid #5c332c; color: #f3c4b8; }
-.flp-status.info { background: #1c1e16; border: 1px solid #3a4028; color: var(--f-ink); }
+.flp-status.ok { background: color-mix(in srgb, var(--f-lime) 12%, var(--f-panel)); border: 1px solid color-mix(in srgb, var(--f-lime) 45%, transparent); color: var(--f-ink); }
+.flp-status.err { background: color-mix(in srgb, var(--bad) 14%, var(--f-panel)); border: 1px solid color-mix(in srgb, var(--bad) 45%, transparent); color: var(--f-ink); }
+.flp-status.info { background: var(--f-panel2); border: 1px solid var(--f-line); color: var(--f-ink); }
 
 .flp-expand summary {
   min-height: 52px; display: flex; align-items: center; gap: 12px; cursor: pointer;

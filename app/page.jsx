@@ -130,10 +130,9 @@ function Desk() {
   }
 
   const refreshOne = useCallback(async (addr) => {
-    try {
-      const one = await chain.fetchAccounts([addr]);
-      setBal((prev) => ({ ...prev, ...one }));
-    } catch { /* ignore */ }
+    const one = await chain.fetchAccounts([addr]);
+    setBal((prev) => ({ ...prev, ...one }));
+    return one[addr] || null;
   }, []);
 
   // ── balances ──────────────────────────
