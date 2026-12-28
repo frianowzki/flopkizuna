@@ -28,7 +28,25 @@ export default function SendPanel({ wallets, bal, names, onRename, feeInfo, conn
   }, [wallets]);
 
   const len = wallets.length;
-  const nameOf = (w) => names[w.addr] || (len <= 40 && w.src ? String(w.src).replace(/\.[a-z0-9]+$/i, '') : `Wallet #${(idxByAddr.get(w.addr) ?? 0) + 1}`);
+  const srcCounts = useMemo(() => {
+    const m = new Map();
+    for (const w of wallets) if (w.src) m.set(w.src, (m.get(w.src) || 0) + 1);
+    return m;
+  }, [wallets]);
+  const nameOf = (w) => {
+    if (names[w.addr]) return names[w.addr];
+    const i = idxByAddr.get(w.addr) ?? 0;
+    if (len <= 40 && w.src) {
+      const base = String(w.src).replace(/\.[a-z0-9]+$/i, '');
+      if ((srcCounts.get(w.src) || 1) > 1) {
+        let k = 1;
+        for (let j = 0; j < i; j++) if (wallets[j].src === w.src) k++;
+        return `${base} #${k}`;
+      }
+      return base;
+    }
+    return `Wallet #${i + 1}`;
+  };
 
   // auto-select the first signable wallet once wallets are imported
   useEffect(() => {
