@@ -206,7 +206,7 @@ export default function SendPanel({ wallets, bal, names, onRename, feeInfo, conn
           {w && (
             <div style={{ marginTop: 14 }}>
               <label className="flp-f" htmlFor="flp-rename">Rename active wallet</label>
-              <div className="flp-btnrow nowrap" style={{ marginTop: 0 }}>
+              <div className="flp-btnrow flp-rename-row" style={{ marginTop: 0 }}>
                 <input id="flp-rename" type="text" placeholder="New label" autoComplete="off" value={label} onChange={(e) => setLabel(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') applyRename(); }} />
                 <button className="flp-btn" type="button" onClick={applyRename}>Rename</button>
               </div>
@@ -271,13 +271,6 @@ export default function SendPanel({ wallets, bal, names, onRename, feeInfo, conn
                     {t === '0' ? 'none' : t}
                   </button>
                 ))}
-                <input
-                  type="text"
-                  inputMode="decimal"
-                  style={{ width: 90, minHeight: 36, padding: '6px 10px', borderRadius: 999 }}
-                  value={tip}
-                  onChange={(e) => setTip(e.target.value)}
-                />
               </div>
               <div className="flp-src">Tip 0.2 FLOP is what balances transfers need to land on this testnet right now.</div>
 
