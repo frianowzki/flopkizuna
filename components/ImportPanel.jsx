@@ -92,7 +92,7 @@ export default function ImportPanel({
         </div>
       </div>
 
-      <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))' }}>
+      <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(136px, 1fr))' }}>
         <div className="stat" style={{ '--sc': 'var(--p1)' }}>
           <div className="stat-k">Wallets loaded</div>
           <div className="stat-v">{total.toLocaleString()}</div>
