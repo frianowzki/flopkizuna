@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { fmt, short, toPlanck, isValidAddress } from '@/lib/flop';
 import * as chain from '@/lib/chain';
+import Select from './Select';
 
 const FEE_FALLBACK = 220632000000000000n; // transferKeepAlive base fee
 const BUF = 200000000000000n; // 0.0002 FLOP headroom
@@ -220,6 +221,21 @@ export default function SendPanel({ wallets, bal, names, onRename, feeInfo, conn
   }
 
   const recipientChoices = len <= 200 ? wallets.filter((x) => x.addr !== selAddr) : [];
+
+  const fromOpts = useMemo(() => {
+    const arr = fromOptions.map((x) => ({ value: x.addr, label: `${nameOf(x)} · ${short(x.addr)}` }));
+    if (w && !fromOptions.some((x) => x.addr === w.addr)) {
+      arr.unshift({ value: w.addr, label: `${nameOf(w)} · ${short(w.addr)}` });
+    }
+    return arr;
+  }, [fromOptions, w]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const recipientOpts = useMemo(
+    () => [{ value: '', label: 'Choose a wallet' }].concat(
+      recipientChoices.map((x) => ({ value: x.addr, label: `${nameOf(x)} · ${short(x.addr)}` })),
+    ),
+    [recipientChoices], // eslint-disable-line react-hooks/exhaustive-deps
+  );
   const tipChips = [{ id: 'auto', label: `auto${oracle.ready && !oracle.err ? ' · ' + oracle.tip : ''}` }]
     .concat(TIPS.map((t) => ({ id: t, label: t === '0' ? 'none' : t })));
 
@@ -229,16 +245,6 @@ export default function SendPanel({ wallets, bal, names, onRename, feeInfo, conn
       <aside className="flp-card flp-balance">
         <div className="flp-card-head">
           <h2>{w ? nameOf(w) : 'Wallet'}</h2>
-          <button
-            type="button"
-            className="flp-iconbtn"
-            title="Refresh balance from chain"
-            aria-label="Refresh balance"
-            onClick={refreshNow}
-            disabled={!w || refreshing}
-          >
-            <span className={refreshing ? 'flp-spin' : ''}>↻</span>
-          </button>
         </div>
         <div className="flp-src mono">{w ? w.addr : 'no wallet selected'}</div>
 
@@ -308,26 +314,28 @@ export default function SendPanel({ wallets, bal, names, onRename, feeInfo, conn
                 aria-label="Search wallets"
               />
             )}
-            <select id="flp-from" value={selAddr} onChange={(e) => pickWallet(e.target.value)}>
-              {w && !fromOptions.some((x) => x.addr === w.addr) && (
-                <option value={w.addr}>{nameOf(w)} · {short(w.addr)}</option>
-              )}
-              {fromOptions.map((x) => (
-                <option key={x.addr} value={x.addr}>
-                  {nameOf(x)} · {short(x.addr)}
-                </option>
-              ))}
-            </select>
+            <Select
+              id="flp-from"
+              value={selAddr}
+              onChange={pickWallet}
+              placeholder="Choose a wallet"
+              ariaLabel="From wallet"
+              options={fromOpts}
+              searchable={len <= MAX_OPTIONS ? undefined : false}
+              emptyText="No wallet matches"
+            />
 
             {recipientChoices.length > 0 && (
               <>
                 <label className="flp-f" htmlFor="flp-saved">My wallets</label>
-                <select id="flp-saved" value={recipientChoices.some((x) => x.addr === to.trim()) ? to.trim() : ''} onChange={(e) => { setTo(e.target.value); setReviewing(false); }}>
-                  <option value="">Choose a wallet</option>
-                  {recipientChoices.map((x) => (
-                    <option key={x.addr} value={x.addr}>{nameOf(x)} · {short(x.addr)}</option>
-                  ))}
-                </select>
+                <Select
+                  id="flp-saved"
+                  value={recipientChoices.some((x) => x.addr === to.trim()) ? to.trim() : ''}
+                  onChange={(v) => { setTo(v); setReviewing(false); }}
+                  placeholder="Choose a wallet"
+                  ariaLabel="Recipient from my wallets"
+                  options={recipientOpts}
+                />
               </>
             )}
 

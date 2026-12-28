@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import VirtualTable from './VirtualTable';
 import AddrLink from './AddrLink';
+import Select from './Select';
 import { fmt, short, downloadText } from '@/lib/flop';
 
 export default function ExecutePanel({
@@ -46,17 +47,24 @@ export default function ExecutePanel({
         <div className="row" style={{ marginBottom: 12 }}>
           <div className="field" style={{ width: 130 }}>
             <div className="label">Concurrency</div>
-            <select className="select" value={conc} disabled={runner.status === 'running'} onChange={(e) => setConc(Number(e.target.value))}>
-              {[1, 2, 4, 6, 8, 10, 12, 16, 24, 32].map(n => <option key={n} value={n}>{n}</option>)}
-            </select>
+            <Select
+              value={conc}
+              disabled={runner.status === 'running'}
+              onChange={(v) => setConc(Number(v))}
+              options={[1, 2, 4, 6, 8, 10, 12, 16, 24, 32].map((n) => ({ value: String(n), label: String(n) }))}
+              ariaLabel="Concurrency"
+            />
           </div>
           {sessions.length > 0 && (
             <div className="field" style={{ width: 170 }}>
               <div className="label">Session filter</div>
-              <select className="select" value={sess} disabled={runner.status === 'running'} onChange={(e) => setSess(e.target.value)}>
-                <option value="all">All sessions</option>
-                {sessions.map(i => <option key={i} value={i}>{sessLabel(i)}</option>)}
-              </select>
+              <Select
+                value={sess}
+                disabled={runner.status === 'running'}
+                onChange={(v) => setSess(v)}
+                options={[{ value: 'all', label: 'All sessions' }].concat(sessions.map((i) => ({ value: String(i), label: sessLabel(i) })))}
+                ariaLabel="Session filter"
+              />
             </div>
           )}
           <div className="spacer" />
