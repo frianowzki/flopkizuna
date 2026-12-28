@@ -1,8 +1,9 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import './globals.css';
-import { Upload, SlidersHorizontal, ShieldCheck, Rocket, ChartPie, Sun, Moon, Trash2, GitCompareArrows } from 'lucide-react';
+import { Upload, SlidersHorizontal, ShieldCheck, Rocket, ChartPie, Sun, Moon, Trash2, GitCompareArrows, Send } from 'lucide-react';
 import ImportPanel from '@/components/ImportPanel';
+import SendPanel from '@/components/SendPanel';
 import ComparePanel from '@/components/ComparePanel';
 import PlanPanel from '@/components/PlanPanel';
 import ReviewPanel from '@/components/ReviewPanel';
@@ -35,6 +36,7 @@ function Desk() {
   const [step, setStep] = useState('import');
   const [conn, setConn] = useState({ status: 'idle', block: 0, err: '' });
   const [wallets, setWallets] = useState([]);
+  const [names, setNames] = useState({});
   const [errors, setErrors] = useState([]);
   const [bal, setBal] = useState({});
   const [balInfo, setBalInfo] = useState({ on: false, done: 0, total: 0 });
@@ -80,6 +82,8 @@ function Desk() {
         logRef.current = savedLog;
         setLogs(savedLog.slice(-300));
       }
+      const savedNames = await kvGet('names_v1');
+      if (savedNames && typeof savedNames === 'object') setNames(savedNames);
     })();
   }, []);
 
@@ -90,6 +94,10 @@ function Desk() {
       const api = await chain.connect(RPC, (b) => setConn((c) => ({ ...c, status: 'on', block: b, err: '' })));
       const h = await api.rpc.chain.getHeader();
       setConn({ status: 'on', block: h.number.toNumber(), err: '' });
+      try {
+        const c = await chain.getConstants();
+        if (c && c.ed) setFeeInfo((x) => ({ ...x, ed: c.ed.toString() }));
+      } catch { /* keep fallback ed */ }
       try {
         const f = await chain.estimateFee(FEE_SAMPLE, FEE_SAMPLE, 10n ** 18n);
         if (f > 0n) setFeeInfo((x) => ({ ...x, fee: f.toString() }));
@@ -112,6 +120,21 @@ function Desk() {
   }, [doConnect]);
 
   const flash = (m) => { setToast(m); setTimeout(() => setToast((t) => (t === m ? '' : t)), 4500); };
+
+  function renameWallet(addr, name) {
+    setNames((prev) => {
+      const next = { ...prev, [addr]: name };
+      kvSet('names_v1', next);
+      return next;
+    });
+  }
+
+  const refreshOne = useCallback(async (addr) => {
+    try {
+      const one = await chain.fetchAccounts([addr]);
+      setBal((prev) => ({ ...prev, ...one }));
+    } catch { /* ignore */ }
+  }, []);
 
   // ── balances ──────────────────────────
   const loadBal = useCallback(async (list) => {
@@ -430,6 +453,7 @@ function Desk() {
 
   const tabs = [
     { value: 'import', label: 'Import', icon: <Upload size={14} /> },
+    { value: 'send', label: 'Send', icon: <Send size={14} />, disabled: !wallets.length },
     { value: 'compare', label: 'Compare', icon: <GitCompareArrows size={14} /> },
     { value: 'plan', label: 'Plan', icon: <SlidersHorizontal size={14} />, disabled: !wallets.length },
     { value: 'review', label: 'Review', icon: <ShieldCheck size={14} />, disabled: !planRes },
@@ -475,6 +499,12 @@ function Desk() {
             onExportWallets={onExportWallets} onClear={onClear} doneLoad={doneRef.current}
             totalFree={totalFree} vouchers={vouchers} voucherPolicy={voucherPolicy} voucherInfo={voucherInfo}
             onScanVouchers={scanVouchersNow} feePlanck={feeInfo.fee}
+          />
+        )}
+        {step === 'send' && (
+          <SendPanel
+            wallets={wallets} bal={bal} names={names} onRename={renameWallet}
+            feeInfo={feeInfo} conn={conn} onRefresh={refreshOne}
           />
         )}
         {step === 'compare' && <ComparePanel />}
